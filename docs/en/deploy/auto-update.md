@@ -129,6 +129,10 @@ After you press "Update now" the section shows the progress, not just an "in pro
 - **History.** The latest runs: when, what, who pressed, the result, the duration; "Progress" opens the steps and the full journal.
 - **Notifications.** Administrators get an Inbox notification about the result of every run (when "Notify administrators" is on).
 
+## Updating over MCP
+
+An administrator's agent can do the same as “Check now” and “Update now”: `admin_update_status`, `admin_update_check`, `admin_update_start`. The checks, the risk confirmation and the audit are the same; starting is off until enabled on the **MCP server** page. How to turn it on: [Server update over MCP](../workbench/mcp.md#server-update). Rollback stays in the admin pages.
+
 ## When something is wrong
 
 | Symptom | What to do |

@@ -333,7 +333,7 @@ The same actions as the Access panel, with the same rights; the local Studio has
 - **`revoke_project_invitation`** revokes a pending invitation by `invitation_id`; the link from the email stops working.
 - **`remove_project_member`** removes a member's access (`member` like `user:<id>` from `list_project_access`); only the owner can do this.
 
-Dangerous tools (deleting a project or a file, rewinding history, syncing with a git remote, signing a submission with `sign_submission`, sending for signing with `send_for_signing`) are off by default: the administrator (cloud) or you (local) turns them on one by one. `get_signature_plan` shows the signature plan and what is missing. For a document sent for signing the plan has `pinned` (the version for signing: `sha256` and `pinned_at`) and `working_differs` (the current build differs from it); signatures are counted on the version for signing. `sign_submission` signs your slots in the documents of a checkpoint with a key stored in the Studio: the token needs the separate signing right, a password-protected key is not used over MCP (sign in the interface), and passwords and keys never appear in the response. A document that is out on a signing route is never frozen by the tool and is signed only when it is your turn to sign; otherwise it is skipped with the reason “The document is on a signing route”.
+Dangerous tools (deleting a project or a file, rewinding history, syncing with a git remote, signing a submission with `sign_submission`, sending for signing with `send_for_signing`, [updating the server](#server-update) with `admin_update_start`) are off by default: the administrator (cloud) or you (local) turns them on one by one. `get_signature_plan` shows the signature plan and what is missing. For a document sent for signing the plan has `pinned` (the version for signing: `sha256` and `pinned_at`) and `working_differs` (the current build differs from it); signatures are counted on the version for signing. `sign_submission` signs your slots in the documents of a checkpoint with a key stored in the Studio: the token needs the separate signing right, a password-protected key is not used over MCP (sign in the interface), and passwords and keys never appear in the response. A document that is out on a signing route is never frozen by the tool and is signed only when it is your turn to sign; otherwise it is skipped with the reason “The document is on a signing route”.
 
 ### Checkpoint deadlines
 
@@ -412,10 +412,34 @@ On **Admin → MCP server**:
 
 - the MCP server master switch;
 - tool groups and single tools with switches; dangerous ones are enabled by name;
-- the **Administration** group (users, queue, runners, audit, mail log) is off by default; even when on it is only available to an instance administrator whose token has the **MCP: administration** permission;
+- the **Administration** group (users, queue, runners, audit, mail log, server update) is off by default; even when on it is only available to an instance administrator whose token has the **MCP: administration** permission;
 - the **Template Studio** group is visible only to people with access to Template Studio ("Who can edit templates");
 - the call log.
 
 **`admin_runner_fleet`**, **`admin_runner_fleet_upgrade`** and **`admin_runner_fleet_cancel`** do what the “Update all runners” window does after a Studio update ([Runners](../deploy/runners.md#runner-fleet-upgrade)). `admin_runner_fleet` lists the out-of-date instance runners: the kind (`docker`, `kubernetes`, `ssh` are updated from here, `manual` only by hand, with the reason in `manual_reason`), the version and how many builds are running on it (`running_jobs`); with `batch_id` it returns the progress and result of a run. `admin_runner_fleet_upgrade` starts the update of the given `runner_ids`, or of all that can be updated from here (`all: true`), and returns the run at once; runners are updated one at a time, a runner with a build in progress waits for it and is skipped (`busy`) if it does not free up within 15 minutes. The tool is dangerous: runners restart, so it is enabled by name. `admin_runner_fleet_cancel` stops a run after the current runner. Starting and stopping are written to the audit log (`runner_fleet.upgrade.start`, `finished`, `cancel`); reading is not.
 
 **`admin_list_mail_log`** answers “did the email arrive” without opening **Admin → Mail**: mail log rows, newest first. Filters are `recipient` (exact address, case-insensitive), `template` (mail kind, such as `invite`), `status` (`sent`, `failed`, `not_sent`, `suppressed`) and `since` (an ISO 8601 date or moment, UTC when no time zone is given), at most 50 rows (`limit`, 20 by default). A row has the time, mail kind, address and subject, outcome, reason, SMTP reply code, who caused the email (`cause`: a person, a request without sign-in or a background task, and `actor_id`), the number of attempts (`attempts`), the time of the next automatic retry (`next_attempt_at`, empty when no more retries will happen), the time of the last attempt (`last_attempt_at`) and, for a manual resend, the id of the original email (`resent_from_id`); the recipient and the project appear only as ids. The response has no mail preview, names, links or failure text. The tool only reads, and reading is not audited.
+
+### Server update (cloud) { #server-update }
+
+An administrator's agent can roll out a release without a button click: it runs the same use cases, checks and audit as **Admin → Updates** ([Auto-update](../deploy/auto-update.md)).
+
+Turn on once:
+
+1. **Admin → MCP server**: enable the **Administration** group.
+2. On the same page enable **`admin_update_start`** by name: it is dangerous and off by default. `admin_update_status` and `admin_update_check` only need the group.
+3. An administrator token with the **MCP** and **MCP: administration** permissions.
+4. Reconnect the MCP server in the client so that it sees the new tools.
+
+Tools:
+
+- **`admin_update_status`** only reads: the installed and available versions with notes, whether an update can run and why not (`blockers`: no executor, the updater does not answer, a run is already going, nothing newer), whether the risk must be accepted, warnings (no full backup, no database snapshot on Kubernetes, no image digest), and the phase, outcome, error and log of the running and last runs. With `run_id` it returns that run.
+- **`admin_update_check`** is “Check now”. The release list refreshes every few hours, so start with it right after a release is published.
+- **`admin_update_start`** is “Update now”, with a required `version`. Without `confirm: true` it starts nothing and describes what will happen. If there will be no full backup on Kubernetes (the button asks you to switch on “I understand: there will be no full backup and the database cannot be rolled back”), it needs `accept_risk: true`; the agent has to ask you. If the risk is [accepted in self-diagnostics](../deploy/diagnostics.md#accepting-a-warning-on-purpose), it is not asked, same as with the button.
+
+The update restarts the server, so `admin_update_start` returns the `run_id` as soon as the run is queued. The agent then reads `admin_update_status` with that `run_id` every 30–60 seconds. While the api restarts (up to 15 minutes) calls fail and the MCP connection may drop: this is expected, and after reconnecting the whole progress is there because the log is kept in the database. The update is over when `run.finished` is `true`.
+
+Rollback, rollback to a chosen version, cancelling a run and changing the policy are not available over MCP: use the admin pages. The audit log records the start and the release check as the usual events (`update.run_request`, `update.check`) marked `via: mcp`.
+
+!!! warning "The admin address restriction does not apply to MCP"
+    If the admin pages are restricted by host name or network, the restriction does not cover `/mcp`, same as for the other administration tools. Access is protected by a token with **MCP: administration** and the switches on the **MCP server** page.
