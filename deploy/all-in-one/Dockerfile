@@ -66,6 +66,10 @@ COPY services/api/hse_doc_studio /app/hse_doc_studio
 FROM python:3.14-slim-bookworm AS production
 WORKDIR /app
 
+# Слой с upgrade иначе живёт в кэше сборки, пока не сменится базовый образ, и свежие исправления Debian не доезжают
+# ни до проверки Trivy, ни до опубликованного образа. CI передаёт сюда дату: слой пересобирается раз в сутки.
+ARG APT_REFRESH=""
+
 # upgrade подтягивает security-обновления Debian, которых ещё нет в базовом образе
 # (иначе Trivy падает на свежих CVE библиотек, например openssl, до выхода нового python:slim)
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
