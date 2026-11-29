@@ -6,6 +6,12 @@ Generated from `release-notes.json` via `make changelog` — do not edit by hand
 Release notes are hand-written and bilingual (RU/EN); the app shows them in the
 selected interface language.
 
+## [0.46.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.1...v0.46.0) - 2026-11-29
+
+- Packs: in the MSc SSE course project (hse-cs-sse 2026.2.1) the report title page and the first and last presentation slides now print the topic of the work instead of the project name, in Beamer, RevealJS and PowerPoint. The English PowerPoint file was not filled at all before and is now filled like the Russian one. PowerPoint gets the topic only when the file is created or the template is updated.
+- For administrators: the server can now be updated through MCP the same way as with the Update button: view the state, check for new versions and start an update with confirmation. The start tool stays off until an administrator enables it separately in the MCP section.
+- Image: Debian security fixes reach the image again; the build cache used to keep old packages in it.
+
 ## [0.45.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.0...v0.45.1) - 2026-11-27
 
 - Pack Studio: a version from an already merged request is no longer called a draft while the workspace still sits on the old branch. It now reads "accepted, refresh the workspace", in the interface and in MCP answers. Versions edited after the merge, requests closed without a merge and drafts without a release are not counted as accepted. The label is available for GitHub repositories only.
