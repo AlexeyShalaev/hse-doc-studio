@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "0.46.0",
+      "date": "2026-11-29",
+      "notes": [
+        {
+          "ru": "Паки: в курсовом проекте магистратуры СПИ (hse-cs-sse 2026.2.1) на титуле отчёта и на первом и последнем слайдах презентации печатается тема работы, а не название проекта. Это касается Beamer, RevealJS и PowerPoint. Английская презентация PowerPoint раньше не заполнялась вовсе, теперь заполняется как русская. PowerPoint получает тему только при создании файла или обновлении шаблона.",
+          "en": "Packs: in the MSc SSE course project (hse-cs-sse 2026.2.1) the report title page and the first and last presentation slides now print the topic of the work instead of the project name, in Beamer, RevealJS and PowerPoint. The English PowerPoint file was not filled at all before and is now filled like the Russian one. PowerPoint gets the topic only when the file is created or the template is updated."
+        },
+        {
+          "ru": "Администраторам: сервер можно обновить через MCP тем же путём, что кнопкой «Обновить»: посмотреть состояние, проверить новые версии и запустить обновление с подтверждением. Инструмент запуска выключен, пока администратор не включит его отдельно в разделе MCP.",
+          "en": "For administrators: the server can now be updated through MCP the same way as with the Update button: view the state, check for new versions and start an update with confirmation. The start tool stays off until an administrator enables it separately in the MCP section."
+        },
+        {
+          "ru": "Образ: исправления безопасности Debian снова доезжают до образа, раньше старые пакеты оставались в нём из-за кэша сборки.",
+          "en": "Image: Debian security fixes reach the image again; the build cache used to keep old packages in it."
+        }
+      ]
+    },
+    {
       "version": "0.45.1",
       "date": "2026-11-27",
       "notes": [

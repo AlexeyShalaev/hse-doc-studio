@@ -6,22 +6,11 @@ Generated from `release-notes.json` via `make changelog` — do not edit by hand
 Release notes are hand-written and bilingual (RU/EN); the app shows them in the
 selected interface language.
 
-## [0.46.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.1...v0.46.0) (2026-11-29)
+## [0.46.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.1...v0.46.0) - 2026-11-29
 
-
-### Features
-
-* **mcp:** обновление сервера через MCP тем же путём, что кнопка «Обновить» ([3661f56](https://github.com/AlexeyShalaev/hse-doc-studio/commit/3661f5673ef2a2c76d65d8e8131bcb03f183cb1d))
-* **mcp:** обновление сервера через MCP тем же путём, что кнопка «Обновить» ([90ee2a7](https://github.com/AlexeyShalaev/hse-doc-studio/commit/90ee2a7dc0ccd0e2890133184a4a0ac852b859bb))
-
-
-### Bug Fixes
-
-* **hse-cs-sse:** coursework 2026.2.1, PowerPoint prints the topic and the English file is filled ([4e9f36a](https://github.com/AlexeyShalaev/hse-doc-studio/commit/4e9f36af27341b34dc3fb5af7ed994cafadfbc29))
-* **hse-cs-sse:** coursework 2026.2.1, the title page and slides print the approved topic ([9d655be](https://github.com/AlexeyShalaev/hse-doc-studio/commit/9d655be0674140ec81cc9207a48742736e9f9a18))
-* **hse-cs-sse:** курсовой 2026.2.1, на титулах печатается тема работы, а не название проекта ([7d4adcc](https://github.com/AlexeyShalaev/hse-doc-studio/commit/7d4adccd5bae159360e3ab0b65005736c19c23e5))
-* **image:** обновления Debian доезжают до образа, слой upgrade пересобирается раз в сутки ([f706e22](https://github.com/AlexeyShalaev/hse-doc-studio/commit/f706e22eb1e3d0e2d8e9a2a61f0f996e8d9194ab))
-* **image:** обновления Debian доезжают до образа, слой upgrade пересобирается раз в сутки ([d28b92d](https://github.com/AlexeyShalaev/hse-doc-studio/commit/d28b92d6ea88ad0666d6d683840ce301cbdbb321))
+- Packs: in the MSc SSE course project (hse-cs-sse 2026.2.1) the report title page and the first and last presentation slides now print the topic of the work instead of the project name, in Beamer, RevealJS and PowerPoint. The English PowerPoint file was not filled at all before and is now filled like the Russian one. PowerPoint gets the topic only when the file is created or the template is updated.
+- For administrators: the server can now be updated through MCP the same way as with the Update button: view the state, check for new versions and start an update with confirmation. The start tool stays off until an administrator enables it separately in the MCP section.
+- Image: Debian security fixes reach the image again; the build cache used to keep old packages in it.
 
 ## [0.45.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.0...v0.45.1) - 2026-11-27
 
