@@ -46,20 +46,24 @@ breaking_changes:
 changes:
   ru:
     - На титуле отчёта теперь печатается тема работы, а не название проекта. Для работы на русском это поле «Тема на русском», для работы на английском поле «Название работы на английском».
-    - Та же тема стоит на титульном и последнем слайдах презентации Beamer и RevealJS и в файле со ссылкой на репозиторий.
+    - Та же тема стоит на титульном и последнем слайдах презентации (PowerPoint, Beamer, RevealJS) и в файле со ссылкой на репозиторий.
     - Если поле темы пустое, печатается название проекта, а в групповом проекте тема автора. Жёлтой заглушки на английском титуле из-за пустого поля больше нет.
     - Вторая строка темы на другом языке не повторяет первую. На титульном слайде она появляется, только если вы заполнили это поле.
     - Длинная тема на титульном слайде набирается мельче и не выходит за слайд. Короткое название проекта в верхней строке слайдов осталось как было.
-    - 'Презентация PowerPoint не изменилась: тему на титульном и последнем слайдах впишите вручную и перед выступлением удалите рамки с подсказками.'
-    - Если проект уже создан, обновите шаблон и проверьте титул отчёта и слайды.
+    - 'Презентация PowerPoint на английском теперь заполняется данными проекта, раньше в ней оставались заготовки вроде ‹Author name›.'
+    - 'С титульного слайда PowerPoint убраны рамки с подсказками, они перенесены в заметки докладчика. Рамки на остальных слайдах удалите перед выступлением; в английской презентации подсказки теперь на английском.'
+    - 'PowerPoint и RevealJS заполняются один раз: при создании проекта или обновлении шаблона. Если тему изменили в настройках позже, впишите её в эти файлы вручную. Титул отчёта и Beamer меняются при следующей сборке.'
+    - 'Если проект уже создан, обновите шаблон и проверьте титул отчёта и слайды. Если вы уже правили презентацию, при обновлении по умолчанию останется ваша: новую из шаблона нужно выбрать самому.'
   en:
     - The report title page now prints the topic of the work instead of the project name. For a work in Russian it comes from the “Title in Russian” field, for a work in English from the “Title in English” field.
-    - The same topic is on the first and last slides of the Beamer and RevealJS presentations and in the repository link file.
+    - The same topic is on the first and last slides of the presentation (PowerPoint, Beamer, RevealJS) and in the repository link file.
     - If the topic field is empty, the project name is printed, or the author's topic in a group project. The English title page no longer shows a yellow placeholder for an empty field.
     - The second title line in the other language does not repeat the first one. On the title slide it appears only if you filled in that field.
     - A long topic is set smaller on the title slide and stays on the slide. The short project name at the top of the slides is unchanged.
-    - 'The PowerPoint presentation is unchanged: type the topic on the first and last slides by hand and delete the hint boxes before your talk.'
-    - If your project already exists, update the template and check the report title page and the slides.
+    - 'The English PowerPoint presentation is now filled with the project data; it used to keep stand-ins such as ‹Author name›.'
+    - 'The hint boxes are gone from the PowerPoint title slide and moved to the speaker notes. Delete the boxes on the other slides before your talk; in the English presentation they are now in English.'
+    - 'PowerPoint and RevealJS are filled once: when the project is created or the template is updated. If you change the topic in the settings later, type it into these files by hand. The report title page and Beamer follow on the next build.'
+    - 'If your project already exists, update the template and check the report title page and the slides. If you have edited the presentation, the update keeps yours by default: choose the new template file yourself.'
 
 # ── классификация (для фильтров в каталоге) ──
 # Методичка ОП СПИ §2.1: КП выполняется в академическом (research) или
@@ -175,7 +179,7 @@ meta_fields:
     label:       { ru: Название работы на английском, en: Title in English }
     placeholder: "An Approval Gate for LLM Agents Acting on Corporate APIs"
     required_at: never
-    help:        { ru: "Тема на английском. Заявка (п. 2) и заявление о теме печатают оба названия; пока поле пустое, там жёлтый плейсхолдер. В работе на английском это тема на титуле отчёта и на слайдах Beamer и RevealJS; если поле пустое, туда идёт название проекта (в группе тема автора). В презентации PowerPoint тему на титульном слайде впишите вручную.", en: "The title in English. The proposal (item 2) and the topic application print both titles and show a yellow placeholder while this is empty. In a work in English it is the topic on the report title page and the Beamer and RevealJS slides; if empty, the project name is used there (in a group, the author's topic). In the PowerPoint slides type the topic on the title slide by hand." }
+    help:        { ru: "Тема на английском. Заявка (п. 2) и заявление о теме печатают оба названия; пока поле пустое, там жёлтый плейсхолдер. В работе на английском это тема на титуле отчёта и на слайдах; если поле пустое, туда идёт название проекта (в группе тема автора). PowerPoint и RevealJS заполняются при создании проекта и обновлении шаблона: после правки поля впишите тему в них вручную.", en: "The title in English. The proposal (item 2) and the topic application print both titles and show a yellow placeholder while this is empty. In a work in English it is the topic on the report title page and the slides; if empty, the project name is used there (in a group, the author's topic). PowerPoint and RevealJS are filled when the project is created or the template is updated: after changing the field, type the topic into them by hand." }
     scope: author
 
   name_ru:
@@ -184,7 +188,7 @@ meta_fields:
     label:       { ru: "Тема на русском (если проект называется не так, как тема)", en: Title in Russian }
     placeholder: "Контур согласования действий LLM-агента над корпоративными API"
     required_at: never
-    help:        { ru: "Утверждённая тема на русском. Заполните, если проект называется не так, как тема (например, коротко «КП Иванов» или по-английски). Она печатается в заявке и заявлении, а в работе на русском ещё на титуле отчёта и на слайдах Beamer и RevealJS. Пусто: берётся название проекта (в группе тема автора). В презентации PowerPoint впишите тему на титульном слайде вручную.", en: "The approved title in Russian. Fill it in if the project is not named exactly like the topic (for example it has a short internal name or an English one). It is printed on the proposal and the application and, in a work in Russian, on the report title page and the Beamer and RevealJS slides. Empty: the project name is used (in a group, the author's topic). In the PowerPoint slides type the topic on the title slide by hand." }
+    help:        { ru: "Утверждённая тема на русском. Заполните, если проект называется не так, как тема (например, коротко «КП Иванов» или по-английски). Она печатается в заявке и заявлении, а в работе на русском ещё на титуле отчёта и на слайдах. Пусто: берётся название проекта (в группе тема автора). PowerPoint и RevealJS заполняются при создании проекта и обновлении шаблона: после правки поля впишите тему в них вручную.", en: "The approved title in Russian. Fill it in if the project is not named exactly like the topic (for example it has a short internal name or an English one). It is printed on the proposal and the application and, in a work in Russian, on the report title page and the slides. Empty: the project name is used (in a group, the author's topic). PowerPoint and RevealJS are filled when the project is created or the template is updated: after changing the field, type the topic into them by hand." }
     scope: author
 
   proposal_stage:
