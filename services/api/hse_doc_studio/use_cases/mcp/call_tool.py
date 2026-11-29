@@ -30,6 +30,7 @@ from hse_doc_studio.core.project_access import access_message
 from hse_doc_studio.core.projects.usage import ProjectQuotaExceededError
 from hse_doc_studio.core.quotas.errors import QuotaExceededError
 from hse_doc_studio.core.rate_limit import MCP_CALL, IRateLimiter, RateRule
+from hse_doc_studio.core.server_update.errors import UpdateError, UpdateErrorCode
 from hse_doc_studio.core.shutdown import ServerRestartingError
 from hse_doc_studio.core.signatures.errors import StampingError
 from hse_doc_studio.use_cases.mcp.catalog import McpCatalog, McpToolEntry, Touch
@@ -38,6 +39,16 @@ from hse_doc_studio.use_cases.mcp.tools._base import ArgumentError
 from hse_doc_studio.use_cases.projects.get_project_access import GetProjectAccessInput, GetProjectAccessUC
 
 logger = structlog.get_logger(__name__)
+
+# Отказы обновления сервера, которые чинятся аргументами вызова; остальные говорят о состоянии установки.
+_UPDATE_BAD_ARGUMENTS = frozenset(
+    {
+        UpdateErrorCode.invalid_input,
+        UpdateErrorCode.not_found,
+        UpdateErrorCode.unknown_version,
+        UpdateErrorCode.risk_not_confirmed,
+    }
+)
 
 # Имя модели в контексте тула: клиент MCP внешний, его модель Студии неизвестна.
 MCP_MODEL = "mcp-client"
@@ -266,6 +277,12 @@ def map_tool_error(exc: Exception) -> McpError:  # noqa: C901, PLR0911 — та�
     if isinstance(exc, IdentityError):
         hidden = exc.code in {IdentityErrorCode.not_found, IdentityErrorCode.forbidden}
         return McpError(McpErrorCode.forbidden if hidden else McpErrorCode.failed, None if hidden else str(exc))
+    if isinstance(exc, UpdateError):
+        # Отказ кнопки «Обновить» с тем же кодом контракта (`risk_not_confirmed`, `already_running` и т. п.).
+        return McpError(
+            McpErrorCode.invalid_arguments if exc.code in _UPDATE_BAD_ARGUMENTS else McpErrorCode.failed,
+            f"{exc.code.value}: {exc.message}",
+        )
     if isinstance(exc, PermissionError):
         return McpError(McpErrorCode.forbidden, str(exc) or None)
     if isinstance(exc, StampingError):

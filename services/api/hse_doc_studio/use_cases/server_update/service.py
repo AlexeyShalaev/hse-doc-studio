@@ -58,7 +58,7 @@ from hse_doc_studio.core.server_update.settings import (
     time_from,
     validate_settings,
 )
-from hse_doc_studio.core.server_update.status import UpdateStatus
+from hse_doc_studio.core.server_update.status import UpdatePlan, UpdateStatus
 from hse_doc_studio.core.server_update.versions import (
     DowngradeTarget,
     SchemaVerdict,
@@ -88,6 +88,15 @@ _ALERT = {
     RunStatus.failed: "update_failed",
     RunStatus.cancelled: "update_cancelled",
 }
+
+
+def _already_running() -> UpdateError:
+    return UpdateError(UpdateErrorCode.already_running, "another update is already in progress")
+
+
+def _via(via: str | None) -> dict[str, str]:
+    """Откуда пришло действие, если не из админки: поле `via` в деталях аудита (`mcp`)."""
+    return {} if via is None else {"via": via}
 
 
 class IBackupStarter(Protocol):
@@ -318,9 +327,9 @@ class UpdateService:
 
     # ---- проверка релизов ----
 
-    async def check_now(self, actor_id: str) -> UpdateStatus:
+    async def check_now(self, actor_id: str, *, via: str | None = None) -> UpdateStatus:
         await self._check(self._clock())
-        await self._audit.record("update.check", actor_id=actor_id)
+        await self._audit.record("update.check", actor_id=actor_id, details=_via(via))
         return await self.status()
 
     async def _check(self, now: datetime) -> None:
@@ -396,7 +405,7 @@ class UpdateService:
             return False
         return not (settings.backup_first and await self._destinations.get_default() is not None)
 
-    async def request_update(self, actor_id: str, version: str | None, *, accept_risk: bool = False) -> UpdateRun:
+    async def _plan_update(self, version: str | None) -> UpdatePlan:
         values = await self._repo.get_all()
         settings = settings_from(values)
         self._require_executor(values)
@@ -412,9 +421,29 @@ class UpdateService:
         if target is None or not is_newer(target.version, self._cur):
             raise UpdateError(UpdateErrorCode.nothing_to_update, "already on the latest version")
         risky = await self._risk_unconfirmed(settings)
-        # «Бэкапы не делаю сознательно» принято на странице самодиагностики: подтверждение каждый раз не нужно.
-        waiver = live_acceptance(values, BACKUPS_CHECK, self._clock()) if risky else None
-        if risky and not accept_risk and waiver is None:
+        return UpdatePlan(
+            current_version=self._cur,
+            target=target,
+            settings=settings,
+            executor=self._options.executor,
+            full_backup=settings.backup_first and await self._destinations.get_default() is not None,
+            risky=risky,
+            # «Бэкапы не делаю сознательно» принято на странице самодиагностики: подтверждение каждый раз не нужно.
+            waiver=live_acceptance(values, BACKUPS_CHECK, self._clock()) if risky else None,
+        )
+
+    async def preview_update(self, version: str) -> UpdatePlan:
+        """Проверки `request_update` без запуска: отказ тот же. Подтверждение риска здесь не отказ, а поле плана."""
+        plan = await self._plan_update(version)
+        if await self._runs.active() is not None:
+            raise _already_running()
+        return plan
+
+    async def request_update(
+        self, actor_id: str, version: str | None, *, accept_risk: bool = False, via: str | None = None
+    ) -> UpdateRun:
+        plan = await self._plan_update(version)
+        if plan.risk_confirmation_required and not accept_risk:
             raise UpdateError(
                 UpdateErrorCode.risk_not_confirmed,
                 "there is no full backup before this update and the database cannot be rolled back: configure a "
@@ -424,12 +453,13 @@ class UpdateService:
         return await self._create_run(
             RunKind.update,
             RunTrigger.manual,
-            target.version,
-            target.digests_url,
-            settings,
+            plan.target.version,
+            plan.target.digests_url,
+            plan.settings,
             actor_id=actor_id,
-            risk_accepted=risky,
-            risk_waiver=waiver,
+            risk_accepted=plan.risky,
+            risk_waiver=plan.waiver,
+            via=via,
         )
 
     async def request_rollback(self, actor_id: str, *, restore_db: bool) -> UpdateRun:
@@ -542,6 +572,7 @@ class UpdateService:
         verify: Verify | None = None,
         risk_accepted: bool = False,
         risk_waiver: Acceptance | None = None,
+        via: str | None = None,
     ) -> UpdateRun:
         now = self._clock()
         want_backup = settings.backup_first and await self._destinations.get_default() is not None
@@ -565,7 +596,7 @@ class UpdateService:
                 [RunEvent(0, now, "backup", "warn", _RISK_NOTE if risk_waiver is None else _WAIVER_NOTE)],
             )
         if not await self._runs.add(run):
-            raise UpdateError(UpdateErrorCode.already_running, "another update is already in progress")
+            raise _already_running()
         await self._audit.record(
             {
                 RunKind.update: "update.run_request",
@@ -582,6 +613,7 @@ class UpdateService:
                 "restore_db": restore_db,
                 "risk_accepted": risk_accepted,
                 "risk_waiver": risk_waiver.reason if risk_waiver else None,
+                **_via(via),
             },
         )
         if want_backup:

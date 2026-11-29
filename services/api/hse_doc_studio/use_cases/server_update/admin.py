@@ -5,7 +5,7 @@ from __future__ import annotations
 from hse_doc_studio.core.access.entities import Actor
 from hse_doc_studio.core.listing import Found, Window, clamp_limit
 from hse_doc_studio.core.server_update.entities import UpdateRun, UpdateSettings
-from hse_doc_studio.core.server_update.status import UpdateStatus
+from hse_doc_studio.core.server_update.status import UpdatePlan, UpdateStatus
 from hse_doc_studio.use_cases.admin.users import require_admin
 from hse_doc_studio.use_cases.server_update.service import UpdateService
 
@@ -22,11 +22,17 @@ class UpdateAdmin:
         await self._service.update_settings(require_admin(actor), new)
         return await self._service.status()
 
-    async def check(self, actor: Actor) -> UpdateStatus:
-        return await self._service.check_now(require_admin(actor))
+    async def check(self, actor: Actor, *, via: str | None = None) -> UpdateStatus:
+        return await self._service.check_now(require_admin(actor), via=via)
 
-    async def start(self, actor: Actor, version: str | None, *, accept_risk: bool = False) -> UpdateRun:
-        return await self._service.request_update(require_admin(actor), version, accept_risk=accept_risk)
+    async def preview(self, actor: Actor, version: str) -> UpdatePlan:
+        require_admin(actor)
+        return await self._service.preview_update(version)
+
+    async def start(
+        self, actor: Actor, version: str | None, *, accept_risk: bool = False, via: str | None = None
+    ) -> UpdateRun:
+        return await self._service.request_update(require_admin(actor), version, accept_risk=accept_risk, via=via)
 
     async def rollback(self, actor: Actor, *, restore_db: bool) -> UpdateRun:
         return await self._service.request_rollback(require_admin(actor), restore_db=restore_db)
