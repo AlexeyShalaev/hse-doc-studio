@@ -52,6 +52,7 @@ from hse_doc_studio.use_cases.mcp.tools import (
     people,
     projects,
     review,
+    server_update,
     signing_route,
     submission,
 )
@@ -308,6 +309,10 @@ MCP_TOOL_RULES: tuple[McpToolRule, ...] = (
     _rule("admin_disable_user", _G.admin, _W, dangerous=True),
     _rule("admin_enable_user", _G.admin, _W),
     _rule("admin_cancel_job", _G.admin, _X, dangerous=True),
+    # Обновление сервера («Обновления»): тот же `UpdateAdmin`, что у кнопок; запуск перезапускает всю установку.
+    _rule("admin_update_status", _G.admin, _R),
+    _rule("admin_update_check", _G.admin, _X),
+    _rule("admin_update_start", _G.admin, _X, dangerous=True),
 )
 
 RULES_BY_NAME: Mapping[str, McpToolRule] = {rule.name: rule for rule in MCP_TOOL_RULES}
@@ -425,6 +430,9 @@ MCP_TOOL_CLASSES: tuple[type[McpTool], ...] = (
     admin.AdminDisableUserTool,
     admin.AdminEnableUserTool,
     admin.AdminCancelJobTool,
+    server_update.AdminUpdateStatusTool,
+    server_update.AdminUpdateCheckTool,
+    server_update.AdminUpdateStartTool,
 )
 
 

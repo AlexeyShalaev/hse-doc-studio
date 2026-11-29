@@ -9,6 +9,23 @@ from hse_doc_studio.core.server_update.versions import DowngradeTarget
 
 
 @dataclass(frozen=True)
+class UpdatePlan:
+    """Что сделает запрос обновления, прошедший все проверки кнопки «Обновить»; запуск ещё не создан."""
+
+    current_version: str
+    target: ReleaseInfo
+    settings: UpdateSettings
+    executor: str  # compose или kubernetes
+    full_backup: bool  # перед обновлением пройдёт полный бэкап
+    risky: bool  # kubernetes без полного бэкапа: базу откатить будет нечем
+    waiver: Acceptance | None = None  # риск уже принят в самодиагностике («бэкапы не делаю сознательно»)
+
+    @property
+    def risk_confirmation_required(self) -> bool:
+        return self.risky and self.waiver is None
+
+
+@dataclass(frozen=True)
 class UpdateStatus:
     settings: UpdateSettings
     current_version: str
