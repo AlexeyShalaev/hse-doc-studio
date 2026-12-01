@@ -29,6 +29,9 @@ from hse_doc_studio.core.template_versions import parse_version_key
 from hse_doc_studio.infra.template.yaml_template_repository import YamlTemplateRepository
 from hse_doc_studio.use_cases.pack_studio.outcome.scenario_runner import run_scenarios
 
+# Проход по всем настоящим пакам растёт с каждой новой версией и не влезает в общие 30 секунд.
+_REAL_PACKS_TIMEOUT = 120
+
 _PACKS = Path(__file__).resolve().parents[7] / "packs"
 TODAY = date(2026, 11, 16)
 _FILES = sorted(_PACKS.glob("*/templates/*/scenarios/*.yaml"))
@@ -79,6 +82,7 @@ def _applicable(scenarios: dict[str, Scenario], version_id: str) -> set[str]:
     return {name for name, scenario in scenarios.items() if version_matches(scenario.versions, version_id)}
 
 
+@pytest.mark.timeout(_REAL_PACKS_TIMEOUT)
 @pytest.mark.parametrize("template", sorted({_template(path) for path in _FILES}), ids=lambda t: "/".join(t))
 def test__real_packs__scenarios_pass_on_the_newest_version_of_their_range(
     repo: YamlTemplateRepository, template: tuple[str, str]
