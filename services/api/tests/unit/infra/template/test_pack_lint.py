@@ -19,6 +19,10 @@ from hse_doc_studio.infra.template.releases import freeze
 PACKS_ROOT = Path(__file__).resolve().parents[6] / "packs"
 
 
+# Проход по всем настоящим пакам растёт с каждой новой версией и не влезает в общие 30 секунд.
+_REAL_PACKS_TIMEOUT = 120
+
+
 def _real_version_dirs() -> list[Path]:
     """Все версии всех шаблонов всех паков репозитория (новый пак проверяется сам)."""
     dirs = sorted(p for p in PACKS_ROOT.glob("*/templates/*/versions/*") if p.is_dir())
@@ -99,6 +103,7 @@ def test__lint_version_dir__non_form_extra_item__is_ignored(tmp_path: Path) -> N
     assert report.errors == []
 
 
+@pytest.mark.timeout(_REAL_PACKS_TIMEOUT)
 def test__lint_version_dir__real_packs__satisfy_the_invariant() -> None:
     # Сам пак обязан быть чистым: правило появилось из реального расхождения
     # («Ссылка на код» уезжала в пакет ПДП/ГИА с required_for_pack: false).
@@ -151,6 +156,7 @@ def test__lint_version_dir__changes_with_a_blank_item__reports_error(tmp_path: P
     assert any("пустой пункт" in e for e in lint_version_dir(tmp_path).errors)
 
 
+@pytest.mark.timeout(_REAL_PACKS_TIMEOUT)
 def test__lint_version_dir__real_packs__carry_bilingual_release_notes() -> None:
     # Заметки — данные без тайпчекера; сам пак обязан быть чистым.
     for version_dir in _real_version_dirs():
