@@ -6,14 +6,10 @@ Generated from `release-notes.json` via `make changelog` — do not edit by hand
 Release notes are hand-written and bilingual (RU/EN); the app shows them in the
 selected interface language.
 
-## [0.46.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.0...v0.46.1) (2026-12-02)
+## [0.46.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.0...v0.46.1) - 2026-12-02
 
-
-### Bug Fixes
-
-* **hse-cs-se:** coursework 2026.3.1, the title pages and slides print the topic and the English PowerPoint is filled ([18e8793](https://github.com/AlexeyShalaev/hse-doc-studio/commit/18e87937e2ca7ae4d604d0867c6a282919622046))
-* **hse-cs-se:** vkr 2026.2.1, the title pages and slides print the topic and the English PowerPoint is filled ([ecde5dc](https://github.com/AlexeyShalaev/hse-doc-studio/commit/ecde5dc9b60663a968bba5c19e6937e32f8ee012))
-* **hse-cs-se:** тема на титулах и слайдах, английский PowerPoint (курсовой 2026.3.1, ВКР 2026.2.1) ([c5cd976](https://github.com/AlexeyShalaev/hse-doc-studio/commit/c5cd9764b4e3e9cfcac8d173bb6b50ab780a60e3))
+- Packs: in the Software Engineering course project (hse-cs-se 2026.3.1) and thesis (hse-cs-se 2026.2.1) templates, for a work in English the report and annotation title pages and the first and last slides now print the topic from the “Title in English” field instead of the project name. The English PowerPoint file was not filled before and is now filled like the Russian one, and the hint boxes on its title slide moved to the speaker notes. PowerPoint gets the topic only when the file is created or the template is updated.
+- Development: the tests that walk through every version of the real packs got more time, so checks no longer fail on a timeout. Dependencies were updated.
 
 ## [0.46.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.1...v0.46.0) - 2026-11-29
 
