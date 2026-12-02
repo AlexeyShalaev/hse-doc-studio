@@ -6,6 +6,11 @@ Generated from `release-notes.json` via `make changelog` — do not edit by hand
 Release notes are hand-written and bilingual (RU/EN); the app shows them in the
 selected interface language.
 
+## [0.46.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.0...v0.46.1) - 2026-12-02
+
+- Packs: in the Software Engineering course project (hse-cs-se 2026.3.1) and thesis (hse-cs-se 2026.2.1) templates, for a work in English the report and annotation title pages and the first and last slides now print the topic from the “Title in English” field instead of the project name. The English PowerPoint file was not filled before and is now filled like the Russian one, and the hint boxes on its title slide moved to the speaker notes. PowerPoint gets the topic only when the file is created or the template is updated.
+- Development: the tests that walk through every version of the real packs got more time, so checks no longer fail on a timeout. Dependencies were updated.
+
 ## [0.46.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.45.1...v0.46.0) - 2026-11-29
 
 - Packs: in the MSc SSE course project (hse-cs-sse 2026.2.1) the report title page and the first and last presentation slides now print the topic of the work instead of the project name, in Beamer, RevealJS and PowerPoint. The English PowerPoint file was not filled at all before and is now filled like the Russian one. PowerPoint gets the topic only when the file is created or the template is updated.

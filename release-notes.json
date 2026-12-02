@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "0.46.1",
+      "date": "2026-12-02",
+      "notes": [
+        {
+          "ru": "Паки: в курсовом проекте (hse-cs-se 2026.3.1) и ВКР (hse-cs-se 2026.2.1) программной инженерии для работы на английском на титулах отчётов и аннотации, на первом и последнем слайдах печатается тема из поля «Название работы на английском», а не название проекта. Английская презентация PowerPoint раньше не заполнялась, теперь заполняется как русская, а подсказки с её титульного слайда перенесены в заметки докладчика. PowerPoint получает тему только при создании файла или обновлении шаблона.",
+          "en": "Packs: in the Software Engineering course project (hse-cs-se 2026.3.1) and thesis (hse-cs-se 2026.2.1) templates, for a work in English the report and annotation title pages and the first and last slides now print the topic from the “Title in English” field instead of the project name. The English PowerPoint file was not filled before and is now filled like the Russian one, and the hint boxes on its title slide moved to the speaker notes. PowerPoint gets the topic only when the file is created or the template is updated."
+        },
+        {
+          "ru": "Разработка: тестам, которые проходят по всем версиям настоящих паков, дано больше времени, и проверки перестали падать по таймауту. Обновлены зависимости.",
+          "en": "Development: the tests that walk through every version of the real packs got more time, so checks no longer fail on a timeout. Dependencies were updated."
+        }
+      ]
+    },
+    {
       "version": "0.46.0",
       "date": "2026-11-29",
       "notes": [
