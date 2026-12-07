@@ -27,7 +27,7 @@ tags:
 - **The live log** — real-time status, the page count of the finished PDF, “Cancel”, “Rebuild”, “Download .log”.
 - **“Explain”** — the agent reads the log and explains the LaTeX error in plain words, without editing anything.
 - **“Fix with AI”** — the agent finds the cause, edits the `.tex` (you confirm every change) and rebuilds.
-- **Metadata is stamped in on every build** — change the supervisor once and it changes on the title pages of every document.
+- **Metadata is stamped in on every build** — change the supervisor once and it changes on the title pages of every document. PowerPoint and RevealJS slides you have not edited are redrawn with the new data too ([more](documents.md#slides)).
 - **Text counters** — after a build texcount recounts prose words and characters; visible in the preview.
 - **Repeatable builds** — rebuilding without edits on the same TeX image gives the same PDF byte for byte, on any runner, so it does not reset frozen signatures. That is why the creation date in the PDF properties is a fixed one, not the build day; the date and year in the document text (`\today`, `\the\year`) are real.
 
