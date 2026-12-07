@@ -77,6 +77,10 @@ class IAutoFileRenderer(Protocol):
         self, project: Project, version: TemplateVersion, *, def_id: str | None = None, base_dir: str | None = None
     ) -> list[AutoRenderedFile]: ...
 
+    def read_project(self, raw: bytes, folder: Path) -> Project | None:
+        """Данные проекта из содержимого `.hse-studio/project.json` (например, из коммита); None, если не разобрать."""
+        ...
+
 
 class ITemplateTrackingRepository(Protocol):
     def get(self, folder: Path) -> TemplateTrackingState: ...

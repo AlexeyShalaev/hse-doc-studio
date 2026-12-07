@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 from dataclasses import replace
 from pathlib import Path
@@ -19,6 +20,7 @@ from hse_doc_studio.core.entities import Project
 from hse_doc_studio.core.repositories import ITemplateRepository
 from hse_doc_studio.core.team import project_bases
 from hse_doc_studio.core.template_update.entities import AutoRenderedFile
+from hse_doc_studio.infra.persistence.serializers import deserialize_project
 from hse_doc_studio.infra.project_init.template_renderer import (
     TemplateRenderer,
     instantiate_base,
@@ -59,3 +61,10 @@ class AutoFileRenderer:
         self, project: Project, version: TemplateVersion, *, def_id: str | None = None, base_dir: str | None = None
     ) -> list[AutoRenderedFile]:
         return render_auto_files(project, version, self._template_repo, def_id=def_id, base_dir=base_dir)
+
+    def read_project(self, raw: bytes, folder: Path) -> Project | None:
+        try:
+            data = json.loads(raw.decode("utf-8"))
+            return deserialize_project(data, folder=folder) if isinstance(data, dict) else None
+        except (ValueError, KeyError, TypeError):
+            return None

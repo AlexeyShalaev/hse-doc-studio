@@ -222,6 +222,7 @@ from hse_doc_studio.use_cases.ai_providers.relay_info import ProviderRelayDescri
 from hse_doc_studio.use_cases.compile.list_images import resolve_active_image
 from hse_doc_studio.use_cases.git_sync.conflict_plan import ConflictPlanner
 from hse_doc_studio.use_cases.git_sync.provider_resolver import ProviderRefreshBook
+from hse_doc_studio.use_cases.git_sync.rendered_sources import RenderedSources
 from hse_doc_studio.use_cases.languagetool.list_languagetool_images import resolve_active_languagetool_image
 from hse_doc_studio.use_cases.office_editor.access import IOfficeAccess, LocalOfficeAccess
 from hse_doc_studio.use_cases.office_services.list_office_service_images import resolve_active_office_image
@@ -1042,11 +1043,21 @@ class DomainServiceProvider(Provider):
         return ProjectDocumentCheck()
 
     @provide
+    def get_rendered_sources(self, auto_render: AutoRenderService, reader: IGitRepoReader) -> RenderedSources:
+        """Перерисовка презентаций авторендером в слиянии синхронизации правкой не считается."""
+        return RenderedSources(auto_render, reader)
+
+    @provide
     def get_conflict_planner(
-        self, reader: IGitRepoReader, engine: IGitMergeEngine, state_merge: StateFileMerge, policy: GitSyncPolicy
+        self,
+        reader: IGitRepoReader,
+        engine: IGitMergeEngine,
+        state_merge: StateFileMerge,
+        policy: GitSyncPolicy,
+        rendered: RenderedSources,
     ) -> ConflictPlanner:
         # App-scoped: план определяется тройкой коммитов, и экран конфликтов читает его десятки раз подряд.
-        return ConflictPlanner(reader=reader, engine=engine, structured=state_merge, policy=policy)
+        return ConflictPlanner(reader=reader, engine=engine, structured=state_merge, policy=policy, rendered=rendered)
 
     @provide
     def get_shared_folder_detector(self, paths: PathMapping) -> ISharedFolderDetector:

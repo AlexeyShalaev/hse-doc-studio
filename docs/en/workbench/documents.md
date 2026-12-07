@@ -42,5 +42,6 @@ PowerPoint and RevealJS presentations are built without LaTeX, so the Studio wri
 - **While you have not edited the file,** the Studio redraws it from the template with current data: right after you save the settings and before the presentation is built. If the data did not change, the file stays as it is.
 - **Once you edit the file** (in PowerPoint, in the built-in editor or in code), the Studio no longer touches it. Then type new data in yourself.
 - A redrawn file goes into Versions with the next save, there is no separate entry.
+- Git sync does not treat a redraw as a conflict: if both co-authors changed the data but not the presentation, after the merge it is redrawn from the merged data for both. A manual edit wins over a redraw, and two manual edits of the same place are resolved as a normal conflict.
 - In a team each author has their own slides: changing one author's topic changes only their files.
 - The Studio does not redraw a file you untracked from the template, or a document whose version is fixed for signing.

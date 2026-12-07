@@ -17,6 +17,9 @@ infra.vcs.template_base_store), чистый рендер версии для п
 файлы, снятые с отслеживания шаблона, и документы с зафиксированной для подписи версией. Пока идёт обновление
 шаблона или синхронизация (есть журнал), авторендер ждёт. Коммитов истории авторендер не делает: перерисованный
 файл попадает в историю ближайшим обычным коммитом (успешная сборка, правка), а без изменений файл не пишется.
+
+В командной синхронизации перерисовка правкой не считается (use_cases.git_sync.rendered_sources): слияние
+сравнивает каждую сторону со свежим рендером по её же данным, а после применения база догоняет пришедший рендер.
 """
 
 from __future__ import annotations
@@ -42,6 +45,8 @@ from hse_doc_studio.core.template_update.text import is_binary, restore_text_sty
 from hse_doc_studio.core.vcs.protocols import IVcsService
 
 logger = structlog.get_logger()
+
+_PROJECT_FILE = ".hse-studio/project.json"
 
 
 def _write_atomic(target: Path, content: bytes) -> None:
@@ -97,6 +102,44 @@ class AutoRenderService:
             logger.warning("auto render failed", project_id=str(project.id), exc=str(exc))
             return []
 
+    def renders_for(self, folder: Path, project_json: bytes | None) -> dict[str, bytes]:
+        """Свежий рендер файлов авторендера по данным `project_json` (содержимое project.json, например из коммита).
+
+        Путь → содержимое, без снятых с отслеживания путей и зафиксированных для подписи документов. Пусто, если
+        данные не разобрать или версии шаблона нет: тогда эти файлы считаются обычными.
+        """
+        if project_json is None:
+            return {}
+        try:
+            project = self._renderer.read_project(project_json, folder)
+            if project is None:
+                return {}
+            lock = project.lock
+            version = self._template_repo.get_version(lock.pack_id, lock.template_id, lock.version)
+            if version is None:
+                return {}
+            return {f.path: f.content for f in self._candidates(project, self._render(project, version, None))}
+        except Exception as exc:  # noqa: BLE001 — без рендера файл просто сливается как обычный
+            logger.warning("auto render for data failed", folder=str(folder), exc=str(exc))
+            return {}
+
+    def adopt(self, folder: Path) -> None:
+        """База догоняет файлы, которые уже совпадают со свежим рендером (после синхронизации); файлы не пишутся.
+
+        Перерисовку коллеги синхронизация приносит готовой: без этого база помнила бы прежний рендер, и следующая
+        смена данных сочла бы файл правкой студента.
+        """
+        try:
+            project = self._renderer.read_project((folder / _PROJECT_FILE).read_bytes(), folder)
+            if project is None:
+                return
+            lock = project.lock
+            version = self._template_repo.get_version(lock.pack_id, lock.template_id, lock.version)
+            if version is not None:
+                self._refresh(project, version, None, write=False)
+        except Exception as exc:  # noqa: BLE001 — догон базы вторичен для синхронизации
+            logger.warning("auto render adopt failed", folder=str(folder), exc=str(exc))
+
     def _base_commit(self, project: Project, version: TemplateVersion, doc: Document | None) -> str | None:
         """Коммит базы, если авторендеру сейчас можно работать; None: нельзя или незачем."""
         if doc is not None and doc.custom_file is not None:
@@ -106,7 +149,9 @@ class AutoRenderService:
         # Без базы не отличить нетронутый файл от правленого: тогда ничего не трогаем.
         return self._store.base_commit(project, version.version)
 
-    def _refresh(self, project: Project, version: TemplateVersion, doc: Document | None) -> list[str]:  # noqa: C901
+    def _refresh(  # noqa: C901
+        self, project: Project, version: TemplateVersion, doc: Document | None, *, write: bool = True
+    ) -> list[str]:
         base_commit = self._base_commit(project, version, doc)
         if base_commit is None:
             return []
@@ -117,7 +162,7 @@ class AutoRenderService:
         written: list[str] = []
         base_updates: dict[str, bytes] = {}
         for item in candidates:
-            step = _apply_one(project.folder / item.path, item, base_files.get(item.path))
+            step = _apply_one(project.folder / item.path, item, base_files.get(item.path), write=write)
             if step is None:
                 continue
             new_base, wrote = step
@@ -156,8 +201,11 @@ class AutoRenderService:
         return [f for f in fresh if f.path not in ignored and f"{f.def_id}\0{f.base_dir}" not in held]
 
 
-def _apply_one(target: Path, item: AutoRenderedFile, base: bytes | None) -> tuple[bytes, bool] | None:
-    """Решение по одному файлу: (новое содержимое базы, записан ли файл) или None, если база и файл остаются."""
+def _apply_one(target: Path, item: AutoRenderedFile, base: bytes | None, *, write: bool) -> tuple[bytes, bool] | None:
+    """Решение по одному файлу: (новое содержимое базы, записан ли файл) или None, если база и файл остаются.
+
+    Без `write` остаётся только догон базы: файл, уже совпадающий со свежим рендером.
+    """
     try:
         ours = target.read_bytes()
     except OSError:
@@ -168,8 +216,8 @@ def _apply_one(target: Path, item: AutoRenderedFile, base: bytes | None) -> tupl
         if base is None or not same_content(item.path, base, ours):
             return ours, False
         return None
-    if base is None or not same_content(item.path, ours, base):
-        return None  # файл правил студент
+    if not write or base is None or not same_content(item.path, ours, base):
+        return None  # файл правил студент (или писать сейчас нельзя)
     content = item.content if is_binary(item.path, item.content) else restore_text_style(item.content, ours)
     _write_atomic(target, content)
     return content, True

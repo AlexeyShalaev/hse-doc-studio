@@ -334,6 +334,7 @@ from hse_doc_studio.use_cases.git_sync.provider_resolver import (
     ProviderRefreshBook,
     ProviderResolver,
 )
+from hse_doc_studio.use_cases.git_sync.rendered_sources import RenderedSources
 from hse_doc_studio.use_cases.git_sync.resolve_conflicts import ResolveConflictsUC
 from hse_doc_studio.use_cases.git_sync.save_draft import SaveDraftUC
 from hse_doc_studio.use_cases.git_sync.shared_folder import DetectSharedFolderUC
@@ -1813,6 +1814,7 @@ class UseCaseProvider(Provider):
         state_merge: StateFileMerge,
         project_check: IRemoteProjectCheck,
         policy: GitSyncPolicy,
+        rendered: RenderedSources,
     ) -> SyncApplier:
         return SyncApplier(
             vcs=vcs_service,
@@ -1824,6 +1826,7 @@ class UseCaseProvider(Provider):
             resolver=state_merge,
             project_check=project_check,
             policy=policy,
+            rendered=rendered,
         )
 
     @provide

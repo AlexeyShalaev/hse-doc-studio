@@ -8,6 +8,10 @@
 * Истории разошлись: план трёх деревьев. Без конфликтов он применяется и закрепляется коммитом слияния с двумя
   родителями. С конфликтами на диск не пишется ничего: сессия (коммиты и отпечаток) остаётся в hse-sync.json.
 
+Презентации, которые обе стороны только перерисовали авторендером, слияние не сталкивает: коммит слияния несёт
+их рендер по слитым данным, а после применения база шаблона догоняет пришедшие файлы
+(use_cases.git_sync.rendered_sources).
+
 Те же шаги выполняются для ветки из переносного файла (`theirs_ref=refs/hse/bundle/<ветка>`): она занимает место
 отслеживаемой ветки, всё остальное, включая конфликты и решения по ним, общее.
 
@@ -60,6 +64,7 @@ from hse_doc_studio.core.template_update.entities import FileWrite, FileWriteKin
 from hse_doc_studio.core.vcs.entities import VcsSettings
 from hse_doc_studio.core.vcs.protocols import IVcsService
 from hse_doc_studio.use_cases.git_sync.conflict_plan import ConflictPlanner
+from hse_doc_studio.use_cases.git_sync.rendered_sources import RenderedSources
 from hse_doc_studio.use_cases.template_update.transaction import SYNC_TRAILER, TemplateUpdateTransaction
 
 logger = structlog.get_logger()
@@ -127,6 +132,7 @@ class SyncApplier:
         resolver: IFieldResolver,
         project_check: IRemoteProjectCheck,
         policy: GitSyncPolicy,
+        rendered: RenderedSources | None = None,
     ) -> None:
         self._vcs = vcs
         self._reader = reader
@@ -137,6 +143,7 @@ class SyncApplier:
         self._resolver = resolver
         self._project_check = project_check
         self._policy = policy
+        self._rendered = rendered
 
     def snapshot(self, project: Project) -> None:
         """Всё, что человек успел изменить, попадает в историю: уйти на сервер может только закоммитенное."""
@@ -254,6 +261,8 @@ class SyncApplier:
         message: str,
     ) -> ApplyOutcome:
         folder = project.folder
+        if self._rendered is not None:
+            writes = self._rendered.rerender(folder, ours, theirs, writes)
         changes: dict[str, bytes | None] = {
             w.path: w.content if w.kind is FileWriteKind.write else None for w in writes
         }
@@ -419,6 +428,9 @@ class SyncApplier:
             self._states.save(folder, replace(state, pending=None, adopted_unrelated=False))
 
         result = self._transaction.run(project, journal, [*writes, *aside], save_state=save_state, commit=commit)
+        if self._rendered is not None:
+            # Журнал снят: база шаблона догоняет презентации, которые пришли уже перерисованными.
+            self._rendered.adopt(folder)
         return result if result != theirs else None
 
     def _set_aside_untracked(self, project: Project, ours: str, writes: Sequence[FileWrite]) -> list[FileWrite]:
