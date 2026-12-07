@@ -1,0 +1,29 @@
+{% if project.lang == 'en' -%}
+Research course project — source code link (Checkpoint 2)
+
+Student: {{ author.name | default(project.authors[0].name) }}, group {{ author.group | default(project.authors[0].group) }}
+Topic: {{ project.meta.name_en | default(author.topic | default(project.name, true), true) }}
+Year: {{ project.meta.year }}
+
+Repository: {{ answers.repo_url | default('(not provided — fill in the "Source code link" form)', true) }}
+{% if answers.branch -%}
+Branch / tag: {{ answers.branch }}
+{% endif -%}
+{% if answers.access -%}
+Access notes: {{ answers.access }}
+{% endif -%}
+{%- else -%}
+Исследовательский курсовой проект — ссылка на исходный код (КТ2)
+
+Студент: {{ author.name | default(project.authors[0].name) }}, группа {{ author.group | default(project.authors[0].group) }}
+Тема: {{ project.meta.name_ru | default(author.topic | default(project.name, true), true) }}
+Год: {{ project.meta.year }}
+
+Репозиторий: {{ answers.repo_url | default('(не указана — заполните форму «Ссылка на код»)', true) }}
+{% if answers.branch -%}
+Ветка / тег: {{ answers.branch }}
+{% endif -%}
+{% if answers.access -%}
+Доступ: {{ answers.access }}
+{% endif -%}
+{%- endif %}

@@ -5,7 +5,7 @@ name:
 description:
   ru: "Общие ТЗ и программа испытаний команды; в финале подписывают оба автора."
   en: "The shared SoW and test programme of the team; both authors sign in the final."
-versions: ["2026.3.*"]
+versions: ["2026.3.*", "2026.4.*"]
 inputs:
   staffing: team2
   supervisor: company
@@ -35,6 +35,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -64,7 +65,7 @@ snapshot:
       pairs: 16
   sections:
     - { section: documents, fingerprint: e496d646d5e8, count: 10 }
-    - { section: meta, fingerprint: d9710863ef2a, count: 18 }
+    - { section: meta, fingerprint: b011a3bc22b0, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 8236e8a95540, count: 4 }
     - { section: points, fingerprint: 58d003d999b2, count: 14 }

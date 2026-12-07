@@ -5,7 +5,7 @@ name:
 description:
   ru: "Английский курсовой проект команды: общие документы к защите подписывают все три автора, каждый на своей строке."
   en: "An English team course project: all three authors sign the shared documents for the defence, each on their own line."
-versions: ["2026.3.*"]
+versions: ["2026.3.*", "2026.4.*"]
 inputs:
   lang: en
   kind: project
@@ -39,6 +39,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -68,7 +69,7 @@ snapshot:
       pairs: 24
   sections:
     - { section: documents, fingerprint: 6261ed394aa0, count: 10 }
-    - { section: meta, fingerprint: d9710863ef2a, count: 18 }
+    - { section: meta, fingerprint: b011a3bc22b0, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: ed621d6b6dd3, count: 6 }
     - { section: points, fingerprint: 58d003d999b2, count: 14 }

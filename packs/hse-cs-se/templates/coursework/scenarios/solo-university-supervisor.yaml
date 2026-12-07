@@ -5,7 +5,7 @@ name:
 description:
   ru: "Курсовой проект одного студента: общих документов команды нет."
   en: "A coursework project by one student: no shared team documents."
-versions: ["2026.3.*"]
+versions: ["2026.3.*", "2026.4.*"]
 inputs:
   staffing: solo
   supervisor: university
@@ -35,6 +35,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -64,7 +65,7 @@ snapshot:
       pairs: 6
   sections:
     - { section: documents, fingerprint: a65ed677fc56, count: 8 }
-    - { section: meta, fingerprint: d9710863ef2a, count: 18 }
+    - { section: meta, fingerprint: b011a3bc22b0, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: f1113ea43c16, count: 3 }
     - { section: points, fingerprint: 2d14b9e95d2c, count: 11 }
