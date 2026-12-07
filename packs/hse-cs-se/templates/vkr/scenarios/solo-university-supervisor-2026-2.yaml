@@ -5,7 +5,7 @@ name:
 description:
   ru: "Проектная ВКР одного студента: в маршруте автор и научрук, NDA не нужно. Пара к сценарию линии 2026.1: с 2026.2.0 в маршруте КТ4 есть необязательная подпись соруководителя на отзыве о ПДП."
   en: "A project thesis by one student: the route is the author and the supervisor, no NDA. A twin of the 2026.1 scenario: since 2026.2.0 the CP4 route has an optional co-supervisor signature on the practice review."
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   kind: project
   staffing: solo
@@ -43,6 +43,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -85,7 +86,7 @@ snapshot:
       pairs: 12
   sections:
     - { section: documents, fingerprint: 201712db5f60, count: 12 }
-    - { section: meta, fingerprint: a1ffc64a0704, count: 19 }
+    - { section: meta, fingerprint: 0d267d0e56e2, count: 20 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: f1113ea43c16, count: 3 }
     - { section: points, fingerprint: ee2449b79f1e, count: 27 }

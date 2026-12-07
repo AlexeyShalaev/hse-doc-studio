@@ -5,7 +5,7 @@ name:
 description:
   ru: "Общие документы команды и NDA в финале и при загрузке к ГИА; подписывают все трое авторов, каждый на своей строке общего документа. Пара к сценарию линии 2026.1."
   en: "Shared team documents and the NDA in the final and the GIA upload; all three authors sign, each on their own line of a shared document. A twin of the 2026.1 scenario."
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   kind: project
   staffing: team3
@@ -44,6 +44,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -86,7 +87,7 @@ snapshot:
       pairs: 32
   sections:
     - { section: documents, fingerprint: 190fd403f137, count: 15 }
-    - { section: meta, fingerprint: a1ffc64a0704, count: 19 }
+    - { section: meta, fingerprint: 0d267d0e56e2, count: 20 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 69e9b6580a38, count: 5 }
     - { section: points, fingerprint: 1786883de2a9, count: 37 }

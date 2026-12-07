@@ -5,7 +5,7 @@ name:
 description:
   ru: Общую аннотацию на КТ1 подписывают все три автора, каждый на своей строке титула, затем руководитель.
   en: All three authors sign the shared annotation at CP1, each on their own line of the title page, then the supervisor.
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   lang: en
   kind: research
@@ -43,6 +43,7 @@ snapshot:
     - year
     - specialization
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -85,7 +86,7 @@ snapshot:
       pairs: 4
   sections:
     - { section: documents, fingerprint: b7ff794f9866, count: 10 }
-    - { section: meta, fingerprint: a2b376148c8c, count: 18 }
+    - { section: meta, fingerprint: 6e2cd0709679, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 69e9b6580a38, count: 5 }
     - { section: points, fingerprint: 3eedeb538056, count: 14 }

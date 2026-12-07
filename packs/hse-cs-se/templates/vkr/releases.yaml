@@ -27,3 +27,6 @@ releases:
     kind: minor
   2026.2.1:
     digest: sha256:961bc26d279b2bba6d277c460a0b587cf4e1326927dbd4f40d9c0dee37b46214
+  2026.3.0:
+    digest: sha256:0d3b0f893941349696e310bd3503f6331e4dd50425a2308d095371a36a9f1d3a
+    kind: minor
