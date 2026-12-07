@@ -6,7 +6,8 @@
   всегда даёт одинаковые байты) обычным путём записи файлов пространства (`PackFilesService.put`): та же защита
   путей, замок пространства и ETag файла. Без `If-Match` файла быть не должно (`scenario_taken`), с `If-Match` он
   должен быть и совпасть по версии (`stale_file`, `scenario_not_found`). `record_snapshot` кладёт в `snapshot`
-  текущий результат сценария на выбранном состоянии версии.
+  текущий результат сценария на выбранном состоянии версии; у сценария со снимками по линиям версий (`snapshots`)
+  меняется только снимок линии, которая покрывает эту версию, остальные линии остаются как были.
 - **Удаление мягкое**: удаляется файл, в git он остаётся в истории и возвращается правкой (ответом «Отменить» клиент
   пишет сценарий заново без `If-Match`).
 - **Прогон.** Сценарии шаблона на одной версии (старшая на диске, если не названа) и состоянии (`work_tree`, `head`,
@@ -21,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -42,7 +43,10 @@ from hse_doc_studio.core.pack_studio.outcome.scenarios import (
     scenario_file_name,
     scenario_from_data,
     scenario_text,
+    snapshot_line_of,
+    uncovered_reason,
     version_matches,
+    with_snapshot,
 )
 from hse_doc_studio.core.pack_studio.outcome.serving import LruCache, etag_matches, etag_of, request_key
 from hse_doc_studio.core.pack_studio.paths import TEMPLATES_DIR
@@ -207,10 +211,11 @@ class PackScenarioService:
         if if_match is None:
             await self._check_room(actor, workspace_id, pack, template)
         if record_snapshot is not None:
-            scenario = replace(
-                scenario,
-                snapshot=await self._record(actor, workspace_id, pack, template, scenario, record_snapshot, version),
-            )
+            digest, at = await self._record(actor, workspace_id, pack, template, scenario, record_snapshot, version)
+            try:
+                scenario = with_snapshot(scenario, at, digest)
+            except ScenarioError as exc:
+                raise _invalid(exc.reason, scenario_id) from None
         content = scenario_text(scenario).encode("utf-8")
         if len(content) > SCENARIO_MAX_BYTES:
             raise PackStudioError(PackStudioErrorCode.file_too_large, limit=SCENARIO_MAX_BYTES)
@@ -323,13 +328,20 @@ class PackScenarioService:
         scenario: Scenario,
         state: OutcomeState,
         version: str | None,
-    ) -> Digest:
-        """Снимок: сжатый результат сценария на версии и состоянии (`record_snapshot`)."""
+    ) -> tuple[Digest, str]:
+        """Снимок: сжатый результат сценария на версии и состоянии (`record_snapshot`) и номер этой версии (по нему
+        выбирается линия снимков). Без `version` берётся старшая версия на диске под `versions` сценария, а у сценария
+        со снимками по линиям старшая версия, которую покрывает какая-нибудь линия."""
         if version is not None and not version_matches(scenario.versions, version):
             raise _invalid(f"version {version} is outside versions: {', '.join(scenario.versions)}")
-        ctx = await self._outcome.scenario_context(
-            actor, workspace_id, pack, template, state, version, scenario.versions
-        )
+        patterns = [p for line in scenario.snapshots for p in line.versions] or scenario.versions
+        ctx = await self._outcome.scenario_context(actor, workspace_id, pack, template, state, version, patterns)
+        at = ctx.ref.version
+        if not version_matches(scenario.versions, at):
+            raise _invalid(f"version {at} is outside versions: {', '.join(scenario.versions)}")
+        if scenario.snapshots and snapshot_line_of(scenario, at) is None:
+            # Проверка до расчёта: незачем считать снимок, который некуда записать.
+            raise _invalid(uncovered_reason(scenario, at))
         model, examples, today = ctx.source.desc.version, ctx.examples, ctx.today
 
         def work() -> Digest | ScenarioRunError:
@@ -341,7 +353,7 @@ class PackScenarioService:
         recorded = await self._outcome.compute(work)
         if isinstance(recorded, ScenarioRunError):
             raise _invalid(str(recorded))
-        return recorded
+        return recorded, at
 
 
 __all__ = [

@@ -7,7 +7,8 @@
 * **Линтер результата** (`core/pack_studio/outcome/lint*.py`): статические правила, правила по атласу и правила по
   файлам (Jinja) для живых версий: невыпущенных и старшей версии шаблона. Ошибки линтера в выпущенной версии
   (она неизменна) это предупреждения с пометкой, информационные находки не печатаются.
-* **Прогон сценариев** на старшей версии, подходящей под их `versions`: вводные не подходят к версии, расхождение с
+* **Прогон сценариев** на старшей версии, подходящей под их `versions` (у сценария со снимками по линиям версий на
+  старшей версии каждой линии): вводные не подходят к версии, расхождение с
   утверждением или снимком это **предупреждение** (решение владельца: упавший сценарий предупреждает, а не блокирует,
   пока его не обновят сознательно). Покрытие правил сценариями идёт в сводку.
 
@@ -225,10 +226,29 @@ def _lint_version(loaded: _Loaded, out: OutcomeCheck, *, jinja: bool = True) -> 
 # ── Прогон сценариев ─────────────────────────────────────────────────────────
 
 
-def _newest(versions: Mapping[str, Any], patterns: tuple[str, ...]) -> str | None:
-    """Старшая версия шаблона на диске, подходящая под шаблоны номеров сценария."""
-    matching = [name for name in versions if version_matches(patterns, name)]
+def _newest(versions: Mapping[str, Any], patterns: tuple[str, ...], line: tuple[str, ...] = ()) -> str | None:
+    """Старшая версия шаблона на диске, подходящая под шаблоны номеров сценария (и линии снимков, если она названа)."""
+    matching = [name for name in versions if version_matches(patterns, name) and version_matches(line, name)]
     return max(matching, key=lambda name: parse_version_key(name) or (0, 0, 0), default=None)
+
+
+def _targets(on_disk: Mapping[str, Any], scenario: Scenario) -> tuple[list[str], list[str]]:
+    """Версии, на которых прогоняется сценарий: старшая под его `versions`, а у снимков по линиям старшая версия
+    каждой линии. Второе значение: пояснения про линии и сценарий, которым не подошла ни одна версия."""
+    if not scenario.snapshots:
+        name = _newest(on_disk, scenario.versions)
+        if name is None:
+            return [], [f"ни одна версия шаблона не подходит под versions: {', '.join(scenario.versions)}"]
+        return [name], []
+    names: list[str] = []
+    notes: list[str] = []
+    for index, line in enumerate(scenario.snapshots):
+        name = _newest(on_disk, scenario.versions, line.versions)
+        if name is None:
+            notes.append(f"линии снимков snapshots[{index}] не подходит ни одна версия: {', '.join(line.versions)}")
+        elif name not in names:
+            names.append(name)
+    return names, notes
 
 
 def _failure_text(run: ScenarioRun, scenario_id: str) -> str | None:
@@ -243,6 +263,22 @@ def _failure_text(run: ScenarioRun, scenario_id: str) -> str | None:
     return "расхождение с ожиданием: " + "; ".join([*details[:_MAX_DETAILS], *changes]) + more
 
 
+def _by_version(
+    template_dir: Path, scenarios: Mapping[str, Scenario], out: OutcomeCheck
+) -> dict[str, dict[str, Scenario]]:
+    """Сценарии по версиям прогона; сценарий или линия снимков без подходящей версии это предупреждение."""
+    on_disk = template_versions(template_dir)
+    by_version: dict[str, dict[str, Scenario]] = {}
+    for scenario_id, scenario in scenarios.items():
+        names, notes = _targets(on_disk, scenario)
+        path = template_dir / SCENARIOS_DIR / f"{scenario_id}{SCENARIO_SUFFIX}"
+        for note in notes:
+            out.add("warning", path, f"сценарий {scenario_id}: {note}", check="scenario")
+        for name in names:
+            by_version.setdefault(name, {})[scenario_id] = scenario
+    return by_version
+
+
 def _run_scenarios(
     template_dir: Path,
     scenarios: Mapping[str, Scenario],
@@ -250,17 +286,7 @@ def _run_scenarios(
     universes: Mapping[str, RuleUniverse | None],
     out: OutcomeCheck,
 ) -> None:
-    on_disk = template_versions(template_dir)
-    by_version: dict[str, dict[str, Scenario]] = {}
-    for scenario_id, scenario in scenarios.items():
-        name = _newest(on_disk, scenario.versions)
-        path = template_dir / SCENARIOS_DIR / f"{scenario_id}{SCENARIO_SUFFIX}"
-        if name is None:
-            note = f"ни одна версия шаблона не подходит под versions: {', '.join(scenario.versions)}"
-            out.add("warning", path, f"сценарий {scenario_id}: {note}", check="scenario")
-            continue
-        by_version.setdefault(name, {})[scenario_id] = scenario
-    for name, group in sorted(by_version.items()):
+    for name, group in sorted(_by_version(template_dir, scenarios, out).items()):
         loaded = _load(template_dir / "versions" / name, released)
         if loaded is None:
             continue  # лоадер версию не принял: причину назвала проверка `load`

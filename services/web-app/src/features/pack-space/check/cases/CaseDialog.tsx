@@ -20,6 +20,7 @@ import {
   SCENARIO_LANGS,
   badgeOf,
   formOf,
+  hasSnapshot,
   nameProblem,
   resultsById,
   scenarioName,
@@ -291,7 +292,7 @@ export const CaseDialog = ({
   );
   const name = entry ? scenarioName(entry, i18n.language) : "";
   const writable = !env.released;
-  const hasSnapshot = entry?.scenario?.snapshot != null;
+  const withSnapshot = hasSnapshot(entry?.scenario);
   const Icon = BADGE_ICON[badge];
 
   return (
@@ -362,7 +363,9 @@ export const CaseDialog = ({
                       });
                     }}
                   >
-                    {t(hasSnapshot ? "check.case.accept" : "check.case.record")}
+                    {t(
+                      withSnapshot ? "check.case.accept" : "check.case.record",
+                    )}
                   </button>
                 )}
                 <button
@@ -387,7 +390,7 @@ export const CaseDialog = ({
               </div>
               {writable &&
                 entry.scenario &&
-                hasSnapshot &&
+                withSnapshot &&
                 badge === "failed" && (
                   <p className="sp-ck-note">{t("check.case.acceptHint")}</p>
                 )}

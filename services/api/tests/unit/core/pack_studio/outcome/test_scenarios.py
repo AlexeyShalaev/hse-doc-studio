@@ -21,14 +21,18 @@ from hse_doc_studio.core.pack_studio.outcome.scenarios import (
     RouteStepsAssertion,
     Scenario,
     ScenarioError,
+    SnapshotLine,
     check_scenario_id,
+    expectation_at,
     is_scenario_id,
     parse_scenario,
     scenario_file_name,
     scenario_from_data,
     scenario_id_of,
     scenario_text,
+    snapshot_line_of,
     version_matches,
+    with_snapshot,
 )
 
 _FIXTURES = Path(__file__).resolve().parents[7] / "contracts" / "pack-studio" / "fixtures"
@@ -341,3 +345,155 @@ def test__route_pair__optional_not_given__is_not_checked_and_not_written(body: d
 def test__route_pair__optional_wrong__scenario_error(body: dict[str, object], reason: str) -> None:
     with pytest.raises(ScenarioError, match=reason):
         scenario_from_data(body)
+
+
+# ── снимки по линиям версий ──────────────────────────────────────────────────
+
+LINES = """\
+format: 1
+name:
+  ru: Две линии
+versions: ["2026.2.*", "2026.3.*"]
+inputs: {}
+snapshots:
+  - versions: ["2026.2.*"]
+    snapshot:
+      documents:
+        report: active
+      participants: [author]
+      meta_visible: []
+      points: []
+      sections:
+        - { section: route, fingerprint: 8bdd0870a3ad, count: 16 }
+  - versions: ["2026.3.*", "2027.*"]
+    snapshot:
+      documents: {}
+      participants: []
+      meta_visible:
+        - year
+      points:
+        - id: final
+          items: [report]
+          steps: [[author]]
+          pairs: 1
+      sections: []
+"""
+
+
+def _old(seed: str) -> Digest:
+    return Digest(documents={seed: "active"}, participants=(), meta_visible=(), points=(), sections=())
+
+
+def _lined() -> Scenario:
+    return Scenario(
+        name={"ru": "A"},
+        snapshots=(SnapshotLine(("2026.2.*",), _old("a")), SnapshotLine(("2026.3.*", "2027.*"), _old("b"))),
+    )
+
+
+def test__lines__canonical_file__round_trips_byte_for_byte() -> None:
+    scenario = parse_scenario(LINES)
+
+    assert scenario.snapshot is None
+    assert [line.versions for line in scenario.snapshots] == [("2026.2.*",), ("2026.3.*", "2027.*")]
+    assert scenario.snapshots[0].snapshot.documents == {"report": "active"}
+    assert scenario.snapshots[1].snapshot.points[0].steps == (("author",),)
+    assert scenario.has_expectation
+    assert scenario_text(scenario) == LINES
+
+
+def test__lines__contract_model_and_dataclass_agree() -> None:
+    scenario = parse_scenario(LINES)
+    model = PackScenario.model_validate(to_json(scenario))
+
+    assert [line.versions for line in model.snapshots] == [["2026.2.*"], ["2026.3.*", "2027.*"]]
+    assert scenario_from_data(model.model_dump(mode="json")) == scenario
+
+
+@pytest.mark.parametrize(
+    ("snapshots", "reason"),
+    [
+        ("{}", "snapshots: a list of up to 16 lines"),
+        ("[1]", "snapshots[0]: a mapping with versions and snapshot"),
+        ("[{ snapshot: {} }]", "snapshots[0].versions: at least one version pattern"),
+        ("[{ versions: [], snapshot: {} }]", "snapshots[0].versions: at least one version pattern"),
+        ("[{ versions: [2026.2] , snapshot: {} }]", "snapshots[0].versions[0]: a quoted pattern"),
+        ('[{ versions: ["2026.2.*"] }]', "snapshots[0].snapshot: required"),
+        ('[{ versions: ["2026.2.*"], snapshot: {}, why: 1 }]', "snapshots[0].why: unknown key"),
+        ('[{ versions: ["2026.2.*"], snapshot: { documents: { a: on } } }]', "snapshots[0].snapshot.documents.a"),
+    ],
+)
+def test__lines__bad_lines__scenario_error_names_the_place(snapshots: str, reason: str) -> None:
+    with pytest.raises(ScenarioError) as raised:
+        parse_scenario(f"format: 1\nname: {{ ru: A }}\nsnapshots: {snapshots}\n")
+
+    assert reason in raised.value.reason
+
+
+def test__lines__snapshot_and_snapshots_together__are_refused() -> None:
+    text = 'format: 1\nname: { ru: A }\nsnapshot: {}\nsnapshots: [{ versions: ["2026.2.*"], snapshot: {} }]\n'
+
+    with pytest.raises(ScenarioError, match="either snapshot or snapshots"):
+        parse_scenario(text)
+
+
+def test__lines__empty_list_in_a_request_body__means_no_lines() -> None:
+    body = {"format": 1, "name": {"ru": "A"}, "snapshot": None, "snapshots": []}
+
+    assert scenario_from_data(body) == Scenario(name={"ru": "A"})
+
+
+@pytest.mark.parametrize(("version", "line"), [("2026.2.0", 0), ("2026.3.1", 1), ("2027.1.0", 1), ("2026.1.6", None)])
+def test__lines__line_of_a_version__is_the_first_that_covers_it(version: str, line: int | None) -> None:
+    assert snapshot_line_of(_lined(), version) == line
+
+
+def test__lines__first_line_wins_when_lines_overlap() -> None:
+    scenario = Scenario(
+        name={"ru": "A"}, snapshots=(SnapshotLine(("2026.*",), _old("a")), SnapshotLine(("2026.3.*",), _old("b")))
+    )
+
+    assert snapshot_line_of(scenario, "2026.3.0") == 0
+
+
+def test__expectation_at__takes_the_snapshot_of_the_covering_line() -> None:
+    picked = expectation_at(_lined(), "2026.3.4")
+
+    assert picked.snapshot == _old("b")
+    assert picked.snapshots == ()
+    assert picked.name == {"ru": "A"}
+
+
+def test__expectation_at__version_outside_every_line__is_an_error_that_names_the_lines() -> None:
+    with pytest.raises(ScenarioError) as raised:
+        expectation_at(_lined(), "2026.1.6")
+
+    assert raised.value.reason == (
+        "version 2026.1.6 is not covered by any snapshot line (snapshots: 2026.2.*; 2026.3.*, 2027.*)"
+    )
+
+
+def test__expectation_at__single_snapshot__is_left_as_is() -> None:
+    scenario = Scenario(name={"ru": "A"}, snapshot=_old("a"))
+
+    assert expectation_at(scenario, "2030.1.0") is scenario
+
+
+def test__with_snapshot__replaces_only_the_covering_line() -> None:
+    updated = with_snapshot(_lined(), "2026.2.5", _old("new"))
+
+    assert [line.snapshot for line in updated.snapshots] == [_old("new"), _old("b")]
+    assert [line.versions for line in updated.snapshots] == [("2026.2.*",), ("2026.3.*", "2027.*")]
+    assert updated.snapshot is None
+
+
+def test__with_snapshot__single_snapshot__is_replaced_as_before() -> None:
+    updated = with_snapshot(Scenario(name={"ru": "A"}, snapshot=_old("a")), "2026.2.5", _old("new"))
+
+    assert updated.snapshot == _old("new")
+    assert updated.snapshots == ()
+
+
+def test__with_snapshot__version_outside_every_line__is_refused() -> None:
+    with pytest.raises(ScenarioError, match="not covered by any snapshot line"):
+        with_snapshot(_lined(), "2026.1.6", _old("new"))

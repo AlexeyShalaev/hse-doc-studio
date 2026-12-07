@@ -114,6 +114,32 @@ def test__snapshot_mismatch__is_a_warning_with_the_changes(tmp_path: Path) -> No
     assert "документ report" in warning
 
 
+def test__snapshot_lines__each_line_runs_on_its_newest_version_and_an_empty_line_warns(tmp_path: Path) -> None:
+    template = _template(tmp_path)
+    digest = (
+        "    snapshot:\n      documents: { report: absent }\n      participants: [author]\n      meta_visible: []\n"
+    )
+    digest += "      points: []\n      sections: []\n"
+    _scenario(
+        template,
+        "lines",
+        _OK.replace('versions: ["1.*"]\n', "")
+        + 'snapshots:\n  - versions: ["1.*"]\n'
+        + digest
+        + '  - versions: ["2.*"]\n'
+        + digest,
+    )
+
+    result = _check(tmp_path)
+
+    assert _by(result, "scenario", "error") == []
+    warnings = _by(result, "scenario", "warning")
+    assert len(warnings) == 2  # noqa: PLR2004
+    assert any("snapshots[1]" in w and "ни одна версия" in w for w in warnings), warnings
+    assert any("сценарий lines на 1.0.0" in w and "документ report" in w for w in warnings), warnings
+    assert result.summaries[0].failed == 1
+
+
 def test__inputs_that_do_not_fit_the_version__are_a_warning(tmp_path: Path) -> None:
     template = _template(tmp_path)
     _scenario(template, "typo", _OK.replace("kind: project", "kind: reserch"))

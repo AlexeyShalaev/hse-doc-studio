@@ -26,6 +26,7 @@ import {
   formOf,
   formVersions,
   freeId,
+  hasSnapshot,
   idProblem,
   inputChanges,
   mergedInputs,
@@ -377,6 +378,43 @@ describe("тело записи", () => {
     const base = { ...scenarioOf(), snapshot: null };
     const form = { ...formOf(base, "2026.1.6", "x"), snapshot: true };
     expect(requestOf(form, source(base)).record_snapshot).toBe("work_tree");
+  });
+
+  it("снимки по линиям версий: правка и запись снимка не теряют ни одной линии", () => {
+    const single = scenarioOf();
+    if (!single.snapshot) throw new Error("fixture");
+    const base: PackScenario = {
+      ...single,
+      snapshot: null,
+      snapshots: [
+        { versions: ["2026.1.*"], snapshot: single.snapshot },
+        { versions: ["2026.2.*"], snapshot: single.snapshot },
+      ],
+    };
+    const form = formOf(base, "2026.1.6", "x");
+    expect(hasSnapshot(base)).toBe(true);
+    expect(form.snapshot).toBe(true);
+
+    const edit = requestOf(form, source(base));
+    expect(edit.record_snapshot).toBeUndefined();
+    expect(edit.scenario.snapshot).toBeUndefined();
+    expect(edit.scenario.snapshots).toEqual(base.snapshots);
+
+    const again = requestOf({ ...form, recordSnapshot: true }, source(base));
+    expect(again.record_snapshot).toBe("work_tree");
+    expect(again.version).toBe("2026.1.6");
+    expect(again.scenario.snapshots).toEqual(base.snapshots);
+
+    const none = requestOf({ ...form, snapshot: false }, source(base));
+    expect(none.scenario.snapshots).toBeUndefined();
+    expect(none.record_snapshot).toBeUndefined();
+  });
+
+  it("без снимка и без линий снимка нет", () => {
+    expect(hasSnapshot(null)).toBe(false);
+    expect(
+      hasSnapshot({ ...scenarioOf(), snapshot: null, snapshots: [] }),
+    ).toBe(false);
   });
 
   it("название обязательно хотя бы на одном языке", () => {

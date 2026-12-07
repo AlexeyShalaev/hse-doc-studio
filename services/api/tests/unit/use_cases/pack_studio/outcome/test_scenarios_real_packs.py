@@ -8,7 +8,11 @@
 Сценарий проверяется только на версиях из своего диапазона `versions`: у линии версий могут быть свои сценарии
 (например, снимок маршрута линии 2026.1 не подходит линии 2026.2). Вне диапазона прогон сценарий не выполняет и помечает
 `unchecked`; это не расхождение. Ни одной подходящей версии у сценария или ни одного подходящего сценария у новейшей
-версии это ошибка."""
+версии это ошибка.
+
+У сценария со снимками по линиям версий (`snapshots`) каждая линия проверяется на старшей версии своего диапазона
+(в пределах `versions` сценария), и на этой версии прогон должен выбрать именно её: линия, которую целиком перекрыла
+линия выше, это ошибка."""
 
 from __future__ import annotations
 
@@ -16,12 +20,15 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from hse_doc_studio.core.pack_studio.outcome.model import Digest
 from hse_doc_studio.core.pack_studio.outcome.scenarios import (
     MAX_SCENARIOS,
     Scenario,
+    SnapshotLine,
     parse_scenario,
     scenario_id_of,
     scenario_text,
+    snapshot_line_of,
     version_matches,
 )
 from hse_doc_studio.core.pack_studio.preview import auto_examples
@@ -73,13 +80,61 @@ def test__real_packs__scenario_file_is_canonical_and_matches_a_real_version(path
     assert scenario.name.keys() >= {"ru", "en"}
     assert scenario.description.keys() >= {"ru", "en"}
     assert scenario.has_expectation
-    assert scenario.snapshot is not None
+    assert scenario.snapshot is not None or scenario.snapshots
     assert scenario.assertions
     assert any(version_matches(scenario.versions, v) for v in _versions(path)), "ни одна версия шаблона не подходит"
+    for index, line in enumerate(scenario.snapshots):
+        assert any(
+            version_matches(scenario.versions, v) and version_matches(line.versions, v) for v in _versions(path)
+        ), f"snapshots[{index}]: ни одна версия шаблона не подходит"
 
 
 def _applicable(scenarios: dict[str, Scenario], version_id: str) -> set[str]:
     return {name for name, scenario in scenarios.items() if version_matches(scenario.versions, version_id)}
+
+
+def _newest(versions: list[str], *patterns: tuple[str, ...]) -> str | None:
+    return max((v for v in versions if all(version_matches(p, v) for p in patterns)), key=versions.index, default=None)
+
+
+def _targets(scenarios: dict[str, Scenario], versions: list[str]) -> set[str]:
+    """Версии прогона: новейшая версия шаблона и новейшая версия диапазона каждого сценария, а у снимков по линиям
+    новейшая версия каждой линии. Старая линия версий держит свои сценарии и свои снимки."""
+    targets = {versions[-1]}
+    for name, scenario in scenarios.items():
+        lines = scenario.snapshots or (SnapshotLine((), Digest({}, (), (), (), ())),)
+        for index, line in enumerate(lines):
+            newest = _newest(versions, scenario.versions, line.versions)
+            assert newest is not None, f"{name}: snapshots[{index}] не подходит ни одна версия"
+            if scenario.snapshots:
+                assert snapshot_line_of(scenario, newest) == index, (
+                    f"{name}: на {newest} прогон берёт не snapshots[{index}], её перекрывает линия выше"
+                )
+            targets.add(newest)
+    return targets
+
+
+def test__targets__every_snapshot_line_runs_on_the_newest_version_of_its_range() -> None:
+    digest = Digest({}, (), (), (), ())
+    versions = ["2026.1.6", "2026.2.0", "2026.2.3", "2026.3.0", "2026.3.1"]
+    lined = Scenario(
+        name={"ru": "A"},
+        versions=("2026.2.*", "2026.3.*"),
+        snapshots=(SnapshotLine(("2026.2.*",), digest), SnapshotLine(("2026.3.*",), digest)),
+    )
+    plain = Scenario(name={"ru": "B"}, versions=("2026.1.*",), snapshot=digest)
+
+    assert _targets({"lined": lined, "plain": plain}, versions) == {"2026.1.6", "2026.2.3", "2026.3.1"}
+
+
+def test__targets__a_line_shadowed_by_the_line_above__is_reported() -> None:
+    digest = Digest({}, (), (), (), ())
+    shadowed = Scenario(
+        name={"ru": "A"}, snapshots=(SnapshotLine(("2026.*",), digest), SnapshotLine(("2026.3.*",), digest))
+    )
+
+    with pytest.raises(AssertionError, match="перекрывает"):
+        _targets({"shadowed": shadowed}, ["2026.2.0", "2026.3.0"])
 
 
 @pytest.mark.timeout(_REAL_PACKS_TIMEOUT)
@@ -95,11 +150,7 @@ def test__real_packs__scenarios_pass_on_the_newest_version_of_their_range(
     versions = _versions(files[0])
     newest = versions[-1]
     assert _applicable(scenarios, newest), f"версия {newest}: ни один сценарий шаблона ей не подходит"
-    # Новейшая версия шаблона и новейшая версия диапазона каждого сценария: старая линия версий держит свои сценарии.
-    targets = {newest} | {
-        max((v for v in versions if version_matches(s.versions, v)), key=versions.index, default=newest)
-        for s in scenarios.values()
-    }
+    targets = _targets(scenarios, versions)
     checked: set[str] = set()
 
     for version_id in sorted(targets, key=versions.index):

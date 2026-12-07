@@ -113,6 +113,20 @@ snapshot: { ... }             # optional: a compressed result, written by "Remem
 - **Conditions** of a case lie between the version defaults and the conditions from the screen: first the defaults (and the sample data), then the case, then what is chosen on the screen. A condition that the version does not have, or a value outside the list, makes the case an error rather than refusing the write: a case outlives versions.
 - **The expectation** is assertions (`document_state`, `document_count`, `meta_visible`, `participant_present`, `item_active`, `route_steps`, `route_pair`; a `route_pair` with `present: true` can also check `optional: true` or `false`, whether the signature is optional) and/or a snapshot of the result. Assertions are robust against unrelated edits, a snapshot catches everything and is noisy, so it is updated deliberately.
 - **Checking** a case counts the result under its conditions on the chosen version and gives a state: `passed` ("The result matches the expected one"), `failed` ("The result changed", with a list of differences "expected, got" and of changes `+`, `~`, `-`), `error` ("The conditions of the case do not fit the version"), `unchecked` (neither assertions nor a snapshot, or the version is outside `versions`).
+- **Snapshots by version line.** If the result is different in a new line of template versions (say, 2026.2 added a signature slot that 2026.1 did not have), you do not need a second, almost identical case. Instead of one `snapshot` the case keeps a list `snapshots`, each line with its own `versions` and its own snapshot:
+
+    ```yaml
+    versions: ["2026.2.*", "2026.3.*"]   # where the case is checked
+    assertions:                          # shared by all lines
+      - { kind: route_steps, point: final, steps: [[author1, author2]] }
+    snapshots:
+      - versions: ["2026.2.*"]
+        snapshot: { ... }
+      - versions: ["2026.3.*"]
+        snapshot: { ... }
+    ```
+
+    Checking a version takes the first line whose `versions` cover it. If no line covers it, the case gets `error` with a reason: narrow the case `versions` or add a line. "Remember today's result" updates only the snapshot of the line of the chosen version, the other lines stay as they were. `snapshot` and `snapshots` cannot be in one file together; the old format with one `snapshot` works as before. To move a case to lines, edit the file: put the old `snapshot` into the first line and remember the result on a version of the new line. `pack check` and the repository test check every line on the newest version of its range.
 - **Deleting** is soft: the file is deleted, git keeps it in history, and writing the case again (without `If-Match`) brings back the same bytes.
 - Up to 200 cases per template, up to 64 assertions per case, the file name is lowercase Latin letters, digits and a hyphen. The calculation is limited to five seconds and 20 calculations per second per person; if the version is too heavy or the server is busy you get "Try again later" (503 with `Retry-After`).
 

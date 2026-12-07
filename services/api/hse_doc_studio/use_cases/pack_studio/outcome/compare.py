@@ -36,7 +36,7 @@ from hse_doc_studio.core.pack_studio.outcome.matrix import (
 from hse_doc_studio.core.pack_studio.outcome.model import SECTIONS, IncludeName, Outcome, SectionDelta, SectionName
 from hse_doc_studio.core.pack_studio.outcome.payload import to_json
 from hse_doc_studio.core.pack_studio.outcome.scenario_check import Change, StatusName, judge
-from hse_doc_studio.core.pack_studio.outcome.scenarios import Scenario, version_matches
+from hse_doc_studio.core.pack_studio.outcome.scenarios import Scenario, ScenarioError, expectation_at, version_matches
 from hse_doc_studio.core.pack_studio.outcome.summary import full_fingerprint
 from hse_doc_studio.core.pack_studio.preview import PreviewExample
 from hse_doc_studio.use_cases.pack_studio.outcome.resolve import resolve
@@ -316,23 +316,36 @@ def matrix_rows(  # noqa: PLR0913 — версия, база, сценарии, 
     for scenario_id, scenario in scenarios.items():
         if isinstance(scenario, str):
             rows.append(_error_row(scenario_id, {"ru": scenario_id, "en": scenario_id}, scenario))
-            continue
-        if not version_matches(scenario.versions, current.version.version):
-            continue
-        name = dict(scenario.name)
-        outcome = _scenario_outcome(current, scenario, today, check)
-        if isinstance(outcome, str):
-            rows.append(_error_row(scenario_id, name, outcome))
-            continue
-        prints = cell_prints(outcome)
-        by_section = {p.section: p for p in prints}
-        differs: dict[SectionName, bool] | None = None
-        if base is not None:
-            old = _scenario_outcome(base, scenario, today, check)
-            if not isinstance(old, str):
-                differs = against_base(by_section, {p.section: p for p in cell_prints(old)})
-        rows.append(_row_of(scenario_id, name, scenario, outcome, prints, differs, base is not None))
+        elif version_matches(scenario.versions, current.version.version):
+            rows.append(_matrix_row(current, scenario_id, scenario, today, base, check))
     return tuple(rows)
+
+
+def _matrix_row(  # noqa: PLR0913 — версия, сценарий, день, база и проверка срока
+    current: VersionSide,
+    scenario_id: str,
+    scenario: Scenario,
+    today: date,
+    base: VersionSide | None,
+    check: Callable[[], None],
+) -> MatrixRowResult:
+    name = dict(scenario.name)
+    try:
+        # Снимок линии версий, которая покрывает текущую версию: с ним сверяются клетки и статус строки.
+        expected = expectation_at(scenario, current.version.version)
+    except ScenarioError as exc:
+        return _error_row(scenario_id, name, exc.reason)
+    outcome = _scenario_outcome(current, expected, today, check)
+    if isinstance(outcome, str):
+        return _error_row(scenario_id, name, outcome)
+    prints = cell_prints(outcome)
+    by_section = {p.section: p for p in prints}
+    differs: dict[SectionName, bool] | None = None
+    if base is not None:
+        old = _scenario_outcome(base, expected, today, check)
+        if not isinstance(old, str):
+            differs = against_base(by_section, {p.section: p for p in cell_prints(old)})
+    return _row_of(scenario_id, name, expected, outcome, prints, differs, base is not None)
 
 
 def _scenario_outcome(side: VersionSide, scenario: Scenario, today: date, check: Callable[[], None]) -> Outcome | str:

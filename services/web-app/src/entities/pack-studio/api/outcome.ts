@@ -489,6 +489,12 @@ export const ScenarioAssertionSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/** Снимок одной линии версий: шаблоны номеров (хотя бы один) и ожидаемый результат на них. */
+export const ScenarioSnapshotLineSchema = z.strictObject({
+  versions: z.array(z.string()).min(1).max(16),
+  snapshot: OutcomeDigestSchema,
+});
+
 /** Файл сценария `<пак>/templates/<шаблон>/scenarios/<id>.yaml` (рядом с `examples/`). */
 export const PackScenarioSchema = z.strictObject({
   format: z.literal(1),
@@ -499,6 +505,9 @@ export const PackScenarioSchema = z.strictObject({
   // Шаблоны номеров (`2026.1.*`); пусто: сценарий проверяется на любой версии.
   versions: z.array(z.string()).max(16).optional(),
   snapshot: OutcomeDigestSchema.nullish(),
+  // Снимки по линиям версий вместо одного `snapshot`: прогон берёт первую линию, чьи `versions`
+  // покрывают версию, запись снимка меняет только эту линию.
+  snapshots: z.array(ScenarioSnapshotLineSchema).max(16).optional(),
   assertions: z.array(ScenarioAssertionSchema).max(64).optional(),
 });
 
@@ -521,7 +530,8 @@ export const PackScenarioListSchema = z.strictObject({
 
 export const PackScenarioWriteRequestSchema = z.strictObject({
   scenario: PackScenarioSchema,
-  // Заменить `snapshot` текущим результатом сценария на выбранном состоянии.
+  // Заменить `snapshot` текущим результатом сценария на выбранном состоянии (у `snapshots` только
+  // снимок линии, которая покрывает версию).
   record_snapshot: OutcomeStateSchema.nullish(),
   // Версия, на которой считается снимок; null: старшая версия шаблона, подходящая под `versions` сценария.
   version: z.string().max(128).nullish(),
