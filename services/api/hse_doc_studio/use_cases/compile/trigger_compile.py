@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -36,6 +37,7 @@ from hse_doc_studio.core.template_materializer import ITemplateMaterializer
 from hse_doc_studio.core.value_objects import ChecksOverride
 from hse_doc_studio.core.vcs.protocols import IVcsFolderLocks, IVcsService
 from hse_doc_studio.use_cases.compile.compile_job_hooks import CompileJobHooks
+from hse_doc_studio.use_cases.template_update.auto_render import AutoRenderService
 
 logger = structlog.get_logger()
 
@@ -70,6 +72,7 @@ class TriggerCompileUC:
         vcs_locks: IVcsFolderLocks,
         pdf_observer: IBuiltPdfObserver | None = None,
         build_places: IBuildPlaces | None = None,
+        auto_render: AutoRenderService | None = None,
     ) -> None:
         self._project_repo = project_repo
         self._locator = locator
@@ -86,6 +89,7 @@ class TriggerCompileUC:
         self._pdf_observer = pdf_observer or NoopBuiltPdfObserver()
         # Пересчёт мест подписей на якорях после сборки (signing-route.md, 15.17.9).
         self._build_places = build_places
+        self._auto_render = auto_render
 
     async def execute(self, inp: TriggerCompileInput) -> TriggerCompileOutput:  # noqa: C901
         located = await self._locator.locate(inp.project_id)
@@ -136,6 +140,10 @@ class TriggerCompileUC:
         # If NDA was toggled on after creation, materialise its files now
         # (idempotent — never overwrites the student's edited copies).
         self._materializer.instantiate_nda(project, version)
+        # Презентация pptx или RevealJS собирается копией файла, без common/meta.tex: если студент её не правил,
+        # она перерисовывается из шаблона с текущими данными проекта (use_cases.template_update.auto_render).
+        if self._auto_render is not None:
+            await asyncio.to_thread(self._auto_render.refresh, project, version, doc=doc)
 
         # A custom-file document has an arbitrary user-uploaded file as its one
         # true source — it bypasses chosen_variant/variants resolution entirely

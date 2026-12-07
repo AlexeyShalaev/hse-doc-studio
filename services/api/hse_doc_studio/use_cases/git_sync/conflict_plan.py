@@ -4,6 +4,8 @@
 синхронизации (применить или остановиться на конфликтах) и экрану конфликтов (показать, принять черновик,
 решить), поэтому он собирается в одном месте. План неизменяем и определяется тройкой коммитов, поэтому
 несколько последних держатся в памяти: экран читает его десятки раз подряд.
+
+Перерисовку презентаций авторендером план правкой не считает (use_cases.git_sync.rendered_sources).
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from hse_doc_studio.core.git_sync.protocols import (
     MergeMeta,
 )
 from hse_doc_studio.core.template_update.text import is_binary
+from hse_doc_studio.use_cases.git_sync.rendered_sources import RenderedSources
 
 _STUDIO_PREFIX: Final = ".hse-studio/"
 _CACHE_PLANS: Final = 4
@@ -40,12 +43,19 @@ _CacheKey = tuple[str, str, str, bool]
 
 class ConflictPlanner:
     def __init__(
-        self, *, reader: IGitRepoReader, engine: IGitMergeEngine, structured: IFileMergeStrategy, policy: GitSyncPolicy
+        self,
+        *,
+        reader: IGitRepoReader,
+        engine: IGitMergeEngine,
+        structured: IFileMergeStrategy,
+        policy: GitSyncPolicy,
+        rendered: RenderedSources | None = None,
     ) -> None:
         self._policy = policy
         self._reader = reader
         self._engine = engine
         self._structured = structured
+        self._rendered = rendered
         self._cache: OrderedDict[_CacheKey, MergePlan] = OrderedDict()
         self._lock = threading.Lock()
 
@@ -76,6 +86,8 @@ class ConflictPlanner:
         ensure_incoming_fits((theirs_entries[path] for path in paths if path in theirs_entries), self._policy)
         merge_input = self._merge_input(folder, base, ours, theirs, paths, theirs_entries)
         plan = plan_merge(merge_input, self._engine, self._structured)
+        if self._rendered is not None:
+            plan = self._rendered.settle(folder, plan, ours, theirs)
         ensure_tree_shape(plan, (entry.path for entry in ours_entries))
         return plan
 

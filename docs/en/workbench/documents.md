@@ -34,3 +34,14 @@ tags:
 Every document is plain `.tex` files in the project folder; the full tree lives in the Files mode on the rail. The folder layout is in the [reference](../reference/layout.md).
 
 Your own files (PNG, JPG and SVG images, figures and scans in PDF, `.bib`, `.tex` and anything else) are uploaded in Files: with "Upload files" or "Upload folder" in the tree header, with "Upload files here" in a folder menu, or by dragging them from your computer onto a folder or empty space in the tree. If the name is taken, the Studio asks: replace, keep both or skip. One file is at most `HSE_STUDIO__SERVER__PROJECT_FILE_MAX_BYTES` (50 MB by default, below the roughly 100 MB limit of git hosting services), and on a server the project space limit applies too. Uploaded files, including a PDF without a same-named source next to it, go into the version history and the git sync; built document PDFs stay out of history unless "Keep built PDFs in history" is on.
+
+## PowerPoint and RevealJS slides { #slides }
+
+PowerPoint and RevealJS presentations are built without LaTeX, so the Studio writes the project data (topic, authors, group, supervisor, year) right into the presentation file.
+
+- **While you have not edited the file,** the Studio redraws it from the template with current data: right after you save the settings and before the presentation is built. If the data did not change, the file stays as it is.
+- **Once you edit the file** (in PowerPoint, in the built-in editor or in code), the Studio no longer touches it. Then type new data in yourself.
+- A redrawn file goes into Versions with the next save, there is no separate entry.
+- Git sync does not treat a redraw as a conflict: if both co-authors changed the data but not the presentation, after the merge it is redrawn from the merged data for both. A manual edit wins over a redraw, and two manual edits of the same place are resolved as a normal conflict.
+- In a team each author has their own slides: changing one author's topic changes only their files.
+- The Studio does not redraw a file you untracked from the template, or a document whose version is fixed for signing.

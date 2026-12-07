@@ -76,6 +76,40 @@ def test__base_store__save_load_and_binary_content(tmp_path: Path) -> None:
     assert vcs.commit(project, message="noop", kind=VcsCommitKind.manual) is None
 
 
+def test__base_store__update_files_replaces_only_given_paths(tmp_path: Path) -> None:
+    project, vcs = _project(tmp_path)
+    store = GitTemplateBaseStore(vcs)
+    base = TemplateBase(
+        version="2026.1",
+        files={"doc/a.tex": b"a\n", "pres/p.pptx": b"PK\x03\x04old", "pres/index.html": b"old\n"},
+        provenance=TemplateBaseProvenance.root,
+        approximate_paths=frozenset({"pres/index.html", "doc/a.tex"}),
+    )
+    first = store.save(project, base, message="база")
+    assert store.base_commit(project, "2026.1") == first
+
+    moved = store.update_files(
+        project,
+        "2026.1",
+        {"pres/p.pptx": b"PK\x03\x04new", "pres/index.html": b"new\n"},
+        expected=first,
+        message="Авторендер",
+    )
+
+    assert moved is not None
+    loaded = store.load(project, "2026.1")
+    assert loaded is not None
+    assert loaded.commit == moved
+    assert dict(loaded.files) == {"doc/a.tex": b"a\n", "pres/p.pptx": b"PK\x03\x04new", "pres/index.html": b"new\n"}
+    # Происхождение то же, а перерисованный путь больше не приблизительный.
+    assert loaded.provenance == TemplateBaseProvenance.root
+    assert loaded.approximate_paths == frozenset({"doc/a.tex"})
+    # Ссылку успели передвинуть: база не перезаписывается чужим состоянием.
+    assert store.update_files(project, "2026.1", {"doc/a.tex": b"x\n"}, expected=first, message="m") is None
+    assert store.base_commit(project, "2026.1") == moved
+    assert store.base_commit(project, "2026.2") is None
+
+
 def test__base_store__root_snapshot_and_trailer_search(tmp_path: Path) -> None:
     project, vcs = _project(tmp_path)
     store = GitTemplateBaseStore(vcs)

@@ -69,7 +69,7 @@ class FakeMaterializer:
 
 
 class Harness:
-    def __init__(self, project_folder) -> None:
+    def __init__(self, project_folder, auto_render: object | None = None) -> None:
         self.events: list[str] = []
         self.dispatcher = FakeJobDispatcher(self.events)
         self.materializer = FakeMaterializer(self.events)
@@ -92,6 +92,7 @@ class Harness:
             artifacts=MagicMock(),
             vcs_service=MagicMock(),
             vcs_locks=MagicMock(),
+            auto_render=auto_render,  # type: ignore[arg-type]
         )
 
     def given(self, project: Project, **version_kwargs: object) -> None:
@@ -329,3 +330,17 @@ async def test__trigger_compile__missing_entity__not_found_before_any_side_effec
         await h.uc.execute(TriggerCompileInput(project_id=project.id, doc_id=doc_id))
 
     assert h.events == []
+
+
+async def test__trigger_compile__redraws_untouched_presentation_before_the_build(tmp_path) -> None:
+    doc = make_document("pres")
+    auto_render = MagicMock()
+    h = Harness(tmp_path, auto_render=auto_render)
+    auto_render.refresh.side_effect = lambda *_a, **_k: h.events.append("auto_render") or []
+    h.given(make_project(folder=tmp_path, documents=[doc]), documents=(make_document_definition("pres"),))
+
+    await h.uc.execute(TriggerCompileInput(project_id=h.project_repo.get.return_value.id, doc_id="pres"))
+
+    auto_render.refresh.assert_called_once()
+    assert auto_render.refresh.call_args.kwargs["doc"] == doc
+    assert h.events.index("auto_render") < h.events.index("preflight")

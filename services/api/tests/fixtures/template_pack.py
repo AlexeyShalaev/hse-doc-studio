@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import io
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +52,7 @@ latex_packages: []
 supported_kinds: [research, project]
 supported_staffing: [solo]
 langs: [ru]
-documents: [report]
+documents: [{documents}]
 meta_fields: {{}}
 dynamic_includes:
   - template: common/meta.tex.j2
@@ -104,17 +106,20 @@ def _write(path: Path, content: str | bytes) -> None:
         path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def _version(
+def _version(  # noqa: PLR0913 — каталог, номер, файлы, заметки, подписи, состав
     template_dir: Path,
     version: str,
     files: dict[str, Any],
     change: tuple[str, str],
     signatures: str = "{slots: []}",
+    documents: str = "report",
 ) -> None:
     version_dir = template_dir / "versions" / version
     _write(
         version_dir / "version.yaml",
-        _VERSION_YAML.format(version=version, change_ru=change[0], change_en=change[1], signatures=signatures),
+        _VERSION_YAML.format(
+            version=version, change_ru=change[0], change_en=change[1], signatures=signatures, documents=documents
+        ),
     )
     (version_dir / "checks").mkdir(parents=True, exist_ok=True)
     _write(version_dir / "files" / "report" / "doc.yaml", _DOC_YAML)
@@ -217,3 +222,69 @@ def project_payload(folder: Path, version: str = V1, name: str = "Курсово
         "co_supervisor": None,
         "meta": {},
     }
+
+
+# Презентация pptx и RevealJS (варианты без сборки, `engine: none`): авторендер перерисовывает их с данными проекта,
+# пока студент их не правил (use_cases.template_update.auto_render). 2026.1.1 меняет и слайд, и HTML.
+_PRESENTATION_DOC_YAML = """\
+name: {ru: Презентация, en: Presentation}
+code: {ru: ПРЕЗ, en: PRES}
+required: true
+variants:
+- id: pptx
+  label: {ru: PowerPoint, en: PowerPoint}
+  source_file: presentation/pptx/presentation.pptx
+  output_file: presentation/pptx/presentation.pptx
+  output_name: {ru: Презентация.pptx, en: Presentation.pptx}
+  engine: none
+- id: reveal
+  label: {ru: RevealJS, en: RevealJS}
+  source_file: presentation/reveal/index.html
+  output_file: presentation/reveal/index.html
+  output_name: {ru: Презентация.html, en: Presentation.html}
+  engine: none
+"""
+
+PPTX_PATH = "presentation/pptx/presentation.pptx"
+REVEAL_PATH = "presentation/reveal/index.html"
+SLIDE_XML = "ppt/slides/slide1.xml"
+_SLIDE_V1 = "<p:sld><a:t>{{ project.name | xmlesc }}</a:t><a:t>{{ author.group }}</a:t></p:sld>"
+_SLIDE_V2 = _SLIDE_V1.replace("</p:sld>", "<a:t>v2</a:t></p:sld>")
+_REVEAL_V1 = "<html><h1>{{ project.name | xmlesc }}</h1><p>{{ project.supervisor.name }}</p></html>\n"
+_REVEAL_V2 = _REVEAL_V1.replace("</html>", "<p>v2</p></html>")
+
+
+def pptx_bytes(slide: str) -> bytes:
+    """Минимальный архив pptx: типы содержимого и один слайд."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(zipfile.ZipInfo("[Content_Types].xml", date_time=(2026, 1, 1, 0, 0, 0)), "<Types/>")
+        archive.writestr(zipfile.ZipInfo(SLIDE_XML, date_time=(2026, 1, 1, 0, 0, 0)), slide)
+    return out.getvalue()
+
+
+def slide_text(content: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        return archive.read(SLIDE_XML).decode("utf-8")
+
+
+def build_slides_pack(packs_dir: Path) -> Path:
+    """Пак `upd-pack` с отчётом и презентацией pptx/RevealJS: 2026.1 и patch 2026.1.1 (меняет слайд и HTML)."""
+    pack_dir = packs_dir / PACK_ID
+    _write(pack_dir / "pack.yaml", _PACK_YAML)
+    template_dir = pack_dir / "templates" / TEMPLATE_ID
+    _write(template_dir / "template.yaml", _TEMPLATE_YAML)
+    for version, slide, reveal, change in (
+        (V1, _SLIDE_V1, _REVEAL_V1, ("Первая версия", "First version")),
+        (V2, _SLIDE_V2, _REVEAL_V2, ("Новый слайд", "New slide")),
+    ):
+        files: dict[str, Any] = {
+            "report/report.tex": REPORT_V1,
+            "presentation/doc.yaml": _PRESENTATION_DOC_YAML,
+            PPTX_PATH: pptx_bytes(slide),
+            REVEAL_PATH: reveal,
+        }
+        _version(template_dir, version, files, change, documents="report, presentation")
+    freeze(template_dir, V1, TemplateUpdateClass.major)
+    freeze(template_dir, V2, TemplateUpdateClass.patch)
+    return template_dir

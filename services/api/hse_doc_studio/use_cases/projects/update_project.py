@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -16,6 +17,7 @@ from hse_doc_studio.core.repositories import (
 from hse_doc_studio.core.team import keep_stored_slugs, normalize_team_authors
 from hse_doc_studio.core.value_objects import Author, ChecksOverride, Person
 from hse_doc_studio.use_cases.projects.get_project import GetProjectInput, GetProjectUC
+from hse_doc_studio.use_cases.template_update.auto_render import AutoRenderService
 
 logger = structlog.get_logger()
 
@@ -49,12 +51,15 @@ class UpdateProjectUC:
         self,
         project_repo: IProjectRepository,
         project_index_repo: IProjectIndexRepository,
+        auto_render: AutoRenderService | None = None,
     ) -> None:
         self._project_repo = project_repo
         self._project_index_repo = project_index_repo
         self._get_uc = GetProjectUC(project_repo, project_index_repo)
+        # Презентации pptx и RevealJS, которые студент не правил, перерисовываются с новыми данными сразу.
+        self._auto_render = auto_render
 
-    async def execute(self, inp: UpdateProjectInput) -> UpdateProjectOutput:  # noqa: C901
+    async def execute(self, inp: UpdateProjectInput) -> UpdateProjectOutput:  # noqa: C901, PLR0912
         result = await self._get_uc.execute(GetProjectInput(project_id=inp.project_id))
         project = result.project
 
@@ -92,4 +97,20 @@ class UpdateProjectUC:
         self._project_repo.save(project)
 
         logger.info("project updated", project_id=str(inp.project_id))
+        if self._auto_render is not None and _changes_rendered_data(inp):
+            await asyncio.to_thread(self._auto_render.refresh_project, project)
         return UpdateProjectOutput(project=project)
+
+
+def _changes_rendered_data(inp: UpdateProjectInput) -> bool:
+    """Меняет ли правка данные, которые шаблон впечатывает в файлы (тема, язык, люди, мета)."""
+    return (
+        inp.name is not None
+        or inp.lang is not None
+        or inp.meta is not None
+        or bool(inp.meta_unset)
+        or inp.authors is not None
+        or inp.supervisor is not _MISSING
+        or inp.co_supervisor is not _MISSING
+        or inp.academic_supervisor is not _MISSING
+    )

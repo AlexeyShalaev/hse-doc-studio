@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import re
 import shutil
 import zipfile
@@ -30,6 +31,7 @@ from hse_doc_studio.core.team import (
     prefix_path,
     project_bases,
 )
+from hse_doc_studio.core.template_update.entities import AutoRenderedFile
 from hse_doc_studio.core.value_objects import Author
 from hse_doc_studio.infra.template.jinja_sandbox import pack_environment
 
@@ -293,6 +295,31 @@ def _fallback_copy(exc: Exception, content: str, source_path: Path) -> str:
 _PPTX_SLIDE_XML_RE = re.compile(r"^ppt/slides/slide\d+\.xml$")
 
 
+def render_pptx_bytes(src_file: Path, context: dict[str, Any], *, strict: bool = False) -> bytes:
+    """Архив .pptx с отрендеренными слайдами, в памяти; любая ошибка поднимается.
+
+    Рендерятся только `ppt/slides/slide*.xml` с маркерами Jinja, остальные члены архива переносятся
+    байт-в-байт в исходном порядке. Вывод детерминирован: при тех же данных те же байты.
+    """
+    with zipfile.ZipFile(src_file, "r") as src_zip:
+        members = [(info, src_zip.read(info.filename)) for info in src_zip.infolist()]
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dest_zip:
+        for info, data in members:
+            payload = data
+            if _PPTX_SLIDE_XML_RE.match(info.filename):
+                text = data.decode("utf-8")
+                if "{{" in text or "((*" in text:
+                    payload = _render_text(text, context, src_file, strict=strict).encode("utf-8")
+            # Свежий ZipInfo: имя/дата — из исходника, без унаследованных
+            # флагов (data descriptor и т.п.), сжатие — ZIP_DEFLATED.
+            out_info = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+            out_info.external_attr = info.external_attr
+            out_info.compress_type = zipfile.ZIP_DEFLATED
+            dest_zip.writestr(out_info, payload)
+    return out.getvalue()
+
+
 class TemplateRenderer:
     """Copies template files into a project folder, rendering Jinja2 templates."""
 
@@ -405,21 +432,7 @@ class TemplateRenderer:
         рендера слайда поднимается как `TemplateRenderError`.
         """
         try:
-            with zipfile.ZipFile(src_file, "r") as src_zip:
-                members = [(info, src_zip.read(info.filename)) for info in src_zip.infolist()]
-            with zipfile.ZipFile(dest_file, "w", zipfile.ZIP_DEFLATED) as dest_zip:
-                for info, data in members:
-                    payload = data
-                    if _PPTX_SLIDE_XML_RE.match(info.filename):
-                        text = data.decode("utf-8")
-                        if "{{" in text or "((*" in text:
-                            payload = _render_text(text, context, src_file, strict=strict).encode("utf-8")
-                    # Свежий ZipInfo: имя/дата — из исходника, без унаследованных
-                    # флагов (data descriptor и т.п.), сжатие — ZIP_DEFLATED.
-                    out_info = zipfile.ZipInfo(info.filename, date_time=info.date_time)
-                    out_info.external_attr = info.external_attr
-                    out_info.compress_type = zipfile.ZIP_DEFLATED
-                    dest_zip.writestr(out_info, payload)
+            dest_file.write_bytes(render_pptx_bytes(src_file, context, strict=strict))
             logger.debug("rendered pptx", src=str(src_file), dest=str(dest_file))
         except TemplateRenderError:
             raise
@@ -666,6 +679,79 @@ def instantiate_missing_doc_files(
     if created:
         logger.info("materialised missing doc files", doc_id=doc.id, files=created)
     return created
+
+
+def auto_render_sources(version: TemplateVersion) -> list[tuple[DocumentDefinition, str]]:
+    """(определение, путь исходника в проекте) файлов, которые Студия ведёт сама, пока их не правили.
+
+    Это исходники вариантов без сборки (`engine: none`): презентации pptx и RevealJS. Они собираются копией, без
+    LaTeX, поэтому `dynamic_includes` (common/meta.tex) до них не доходят и данные проекта впечатаны в сам файл.
+    """
+    return [
+        (doc_def, variant.source_file)
+        for doc_def in version.documents
+        for variant in doc_def.variants
+        if variant.engine is None and variant.source_file
+    ]
+
+
+def render_auto_files(  # noqa: C901, PLR0912 — обход баз и документов с фильтрами
+    project: Project,
+    version: TemplateVersion,
+    template_repo: ITemplateRepository,
+    *,
+    def_id: str | None = None,
+    base_dir: str | None = None,
+) -> list[AutoRenderedFile]:
+    """Свежий рендер файлов авторендера (`auto_render_sources`) по всем базам проекта, в памяти.
+
+    Тот же выбор языковой редакции и тот же контекст базы, что у создания проекта (`instantiate_base`), поэтому
+    нетронутый файл совпадает с рендером при тех же данных. Рендер строгий: файл, шаблон которого не
+    отрендерился (или битый архив pptx), пропускается, сырой шаблон вместо файла студента не попадёт.
+    """
+    targets = [(d, src) for d, src in auto_render_sources(version) if def_id is None or d.id == def_id]
+    if not targets:
+        return []
+    files_dir = version_files_dir(template_repo, version)
+    if files_dir is None or not files_dir.exists():
+        return []
+    team = is_team(project)
+    sources: dict[str, Path] | None = None
+    rendered: list[AutoRenderedFile] = []
+    for base, author in project_bases(project):
+        if base_dir is not None and base != base_dir:
+            continue
+        in_base = [
+            (d, src)
+            for d, src in targets
+            if _def_in_base(d, team=team, shared_base=team and author is None, kind=project.kind.value)
+        ]
+        if not in_base:
+            continue
+        context = build_render_context(project, version, template_repo, author=author)
+        if context is None:
+            return rendered
+        if sources is None:
+            lang = str((context.get("project") or {}).get("lang") or "ru").lower()
+            sources = collect_sources_suffixed(files_dir, version.langs or (DEFAULT_TEMPLATE_LANG,), lang)
+        for doc_def, source in in_base:
+            src_file = sources.get(source)
+            if src_file is None:
+                continue
+            try:
+                if src_file.suffix.lower() == ".pptx":
+                    content = render_pptx_bytes(src_file, context, strict=True)
+                elif _should_render(src_file):
+                    content = _render_text(
+                        src_file.read_text(encoding="utf-8"), context, src_file, strict=True
+                    ).encode()
+                else:
+                    content = src_file.read_bytes()
+            except Exception as exc:  # noqa: BLE001 — нерендерящийся файл просто не обновляется
+                logger.warning("auto render skipped", source=source, base=base or ".", exc=str(exc))
+                continue
+            rendered.append(AutoRenderedFile(prefix_path(base, source), content, doc_def.id, base))
+    return rendered
 
 
 def regenerate_dynamic_includes(
