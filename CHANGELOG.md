@@ -6,23 +6,11 @@ Generated from `release-notes.json` via `make changelog` — do not edit by hand
 Release notes are hand-written and bilingual (RU/EN); the app shows them in the
 selected interface language.
 
-## [0.47.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.1...v0.47.0) (2026-12-07)
+## [0.47.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.1...v0.47.0) - 2026-12-07
 
-
-### Features
-
-* **hse-cs-se:** coursework 2026.4.0, field "Title in Russian" (name_ru) for the topic of a work in Russian ([3e96b0d](https://github.com/AlexeyShalaev/hse-doc-studio/commit/3e96b0ddec17328f5958bbd8308cdeb135a6780b))
-* **hse-cs-se:** vkr 2026.3.0, field "Title in Russian" (name_ru) for the topic of a work in Russian ([9c7face](https://github.com/AlexeyShalaev/hse-doc-studio/commit/9c7face66f6f6ac507894a14a5cdf6d6f0092fdb))
-* **hse-cs-se:** поле «Тема на русском» (coursework 2026.4.0, vkr 2026.3.0) ([79477ae](https://github.com/AlexeyShalaev/hse-doc-studio/commit/79477aec660dc0a2b746331d8531fbec25c7df20))
-* **pack-studio:** snapshots by version line in scenarios ([1f1d5bd](https://github.com/AlexeyShalaev/hse-doc-studio/commit/1f1d5bdd6c8fc00114d797a6d381cdde5a69ba55))
-* **pack-studio:** снимки сценария по линиям версий ([818f910](https://github.com/AlexeyShalaev/hse-doc-studio/commit/818f91033f9ca681d460fd6ca77fdcce4e5e786e))
-* **template-update:** перерисовывать нетронутые презентации pptx и RevealJS ([82fe6cb](https://github.com/AlexeyShalaev/hse-doc-studio/commit/82fe6cb2605c5f358fc7ef2e6d0f2042d67b427e))
-* **template-update:** перерисовывать нетронутые презентации pptx и RevealJS ([9b9cd62](https://github.com/AlexeyShalaev/hse-doc-studio/commit/9b9cd6271e8a84ddc275d78aef3c5f7271e47c12))
-
-
-### Bug Fixes
-
-* **git-sync:** перерисовка презентаций не даёт конфликтов синхронизации ([1b0a931](https://github.com/AlexeyShalaev/hse-doc-studio/commit/1b0a931f37252206871276bb07d4a0066bb79fb6))
+- Slides: PowerPoint and RevealJS sources are now re-rendered automatically after a change to the project name, language, authors, supervisors or other project data, and before a build, as long as nobody edited them by hand. Before, new data reached them only on a template update. A file that was already edited stays as it is. In a team, re-rendered slides no longer cause sync conflicts: if nobody edited them by hand, the file is rendered again from the merged data, and a manual edit on one side wins without a conflict copy.
+- Packs: the Software Engineering course project (hse-cs-se 2026.4.0) and thesis (hse-cs-se 2026.3.0) templates gained a “Title in Russian” field for when the project name differs from the topic. For a work in Russian the topic is printed on the title pages, the first and last slides, the code link file and the AI usage declaration; for a work in English it is the second line on the title slide. With the field empty everything prints as before.
+- Pack Studio: a ready case can hold several reference snapshots, one per version line. A run uses the snapshot of the line the version belongs to, and “Accept” updates only that one. One case can now check both old and new pack versions even when the outcome changed between them.
 
 ## [0.46.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.0...v0.46.1) - 2026-12-02
 
