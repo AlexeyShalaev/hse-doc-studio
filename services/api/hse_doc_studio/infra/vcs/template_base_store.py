@@ -222,6 +222,58 @@ class GitTemplateBaseStore:
         self.set_ref(project, version, commit)
         return commit
 
+    def base_commit(self, project: Project, version: str) -> str | None:
+        """Коммит базы версии (None: базы нет или история проекта не заведена)."""
+        if not self._vcs.is_initialized(project):
+            return None
+        return self._rev(project, base_ref(version))
+
+    def update_files(
+        self, project: Project, version: str, files: Mapping[str, bytes], *, expected: str, message: str
+    ) -> str | None:
+        """Заменить в базе версии содержимое путей `files`, остальное дерево оставить как есть.
+
+        Нужна авторендеру (use_cases.template_update.auto_render): Студия перерисовала нетронутый файл с новыми
+        данными проекта, и база должна помнить новый рендер, иначе обновление шаблона сочтёт файл правкой
+        студента. Блобы остальных путей не читаются: дерево берётся из прежней базы во временный индекс.
+        Происхождение базы переносится; приблизительными заменённые пути быть перестают (их содержимое теперь
+        точно известно). Ссылка двигается, только если всё ещё указывает на `expected`; иначе None, и база не
+        меняется (её успел переписать кто-то другой).
+        """
+        if not files:
+            return expected
+        parent_message = self.commit_message(project, expected)
+        provenance = _PROVENANCE_RE.search(parent_message)
+        approximate = set(_APPROXIMATE_RE.findall(parent_message)) - set(files)
+        kept = provenance.group(1) if provenance else TemplateBaseProvenance.approximate.value
+        trailers = [f"Hse-Base-Provenance: {kept}"]
+        trailers += [f"Hse-Base-Approximate: {path}" for path in sorted(approximate)]
+        full_message = f"{message}\n\n" + "\n".join(trailers) + "\n"
+        with tempfile.TemporaryDirectory(prefix="hse-template-base-") as tmp:
+            index = Path(tmp) / "index"
+            self._vcs.run_bytes(project, ["read-tree", expected], index_file=index)
+            index_info = ""
+            for rel, content in sorted(files.items()):
+                blob = self._vcs.run_bytes(project, ["hash-object", "-w", "--stdin"], input_bytes=content)
+                index_info += f"100644 {blob.stdout.decode().strip()}\t{rel}\n"
+            self._vcs.run_bytes(
+                project, ["update-index", "--add", "--index-info"], input_bytes=index_info.encode(), index_file=index
+            )
+            tree = self._vcs.run_bytes(project, ["write-tree"], index_file=index).stdout.decode().strip()
+        commit = (
+            self._vcs.run_bytes(
+                project, ["commit-tree", tree, "-p", expected, "-F", "-"], input_bytes=full_message.encode()
+            )
+            .stdout.decode()
+            .strip()
+        )
+        moved = self._vcs.run_bytes(project, ["update-ref", base_ref(version), commit, expected], check=False)
+        if moved.returncode != 0:
+            logger.info("template base moved meanwhile, not updated", version=version)
+            return None
+        logger.debug("template base files updated", version=version, commit=commit, files=sorted(files))
+        return commit
+
     def set_ref(self, project: Project, version: str, commit: str) -> None:
         self._vcs.run_bytes(project, ["update-ref", base_ref(version), commit])
 

@@ -108,6 +108,7 @@ from hse_doc_studio.core.system_capacity import ISystemCapacityProbe
 from hse_doc_studio.core.template_materializer import ITemplateMaterializer
 from hse_doc_studio.core.template_packs import ITemplatePacksSource
 from hse_doc_studio.core.template_update.protocols import (
+    IAutoFileRenderer,
     IMergeEngine,
     ITemplateBaseStore,
     ITemplateTrackingRepository,
@@ -210,7 +211,7 @@ from hse_doc_studio.infra.submission.pack_executor import PackExecutor
 from hse_doc_studio.infra.system.capacity_probe import SystemCapacityProbe
 from hse_doc_studio.infra.template_update.merge_engine import GitMergeFileEngine
 from hse_doc_studio.infra.template_update.state import JsonTemplateTrackingRepository, JsonUpdateJournalRepository
-from hse_doc_studio.infra.template_update.tree_renderer import TemplateTreeRenderer
+from hse_doc_studio.infra.template_update.tree_renderer import AutoFileRenderer, TemplateTreeRenderer
 from hse_doc_studio.infra.vcs.commit_author import ActorCommitAuthorProvider
 from hse_doc_studio.infra.vcs.edit_throttle import VcsEditThrottle
 from hse_doc_studio.infra.vcs.folder_locks import VcsFolderLocks
@@ -228,6 +229,7 @@ from hse_doc_studio.use_cases.projects.get_project_access import ProjectAccessSe
 from hse_doc_studio.use_cases.signatures.anchor_places import BuildPlaces
 from hse_doc_studio.use_cases.signer_profile.plate_data import SlotSignerPlateData
 from hse_doc_studio.use_cases.submission.pack_planner import PackPlanner
+from hse_doc_studio.use_cases.template_update.auto_render import AutoRenderService
 from hse_doc_studio.use_cases.template_update.base_service import TemplateBaseService
 from hse_doc_studio.use_cases.template_update.planning import TemplateUpdatePlanner
 
@@ -1089,6 +1091,26 @@ class DomainServiceProvider(Provider):
         self, template_repo: ITemplateRepository, template_renderer: TemplateRenderer
     ) -> ITemplateTreeRenderer:
         return TemplateTreeRenderer(template_repo, template_renderer)
+
+    @provide
+    def get_auto_file_renderer(self, template_repo: ITemplateRepository) -> IAutoFileRenderer:
+        return AutoFileRenderer(template_repo)
+
+    @provide
+    def get_auto_render_service(  # noqa: PLR0913
+        self,
+        template_repo: ITemplateRepository,
+        renderer: IAutoFileRenderer,
+        base_store: ITemplateBaseStore,
+        tracking_repo: ITemplateTrackingRepository,
+        journal_repo: IUpdateJournalRepository,
+        vcs_service: IVcsService,
+        signature_repo: ISignatureRepository,
+    ) -> AutoRenderService:
+        """Авторендер презентаций pptx и RevealJS, пока студент их не правил (use_cases.template_update.auto_render)."""
+        return AutoRenderService(
+            template_repo, renderer, base_store, tracking_repo, journal_repo, vcs_service, signature_repo
+        )
 
     @provide
     def get_template_tracking_repo(self) -> ITemplateTrackingRepository:

@@ -478,6 +478,7 @@ from hse_doc_studio.use_cases.system.get_docker_disk_usage import GetDockerDiskU
 from hse_doc_studio.use_cases.system.get_update_status import GetUpdateStatusUC
 from hse_doc_studio.use_cases.system.list_versions import ListVersionsUC
 from hse_doc_studio.use_cases.template_update.apply_template_update import ApplyTemplateUpdateUC
+from hse_doc_studio.use_cases.template_update.auto_render import AutoRenderService
 from hse_doc_studio.use_cases.template_update.base_service import TemplateBaseService
 from hse_doc_studio.use_cases.template_update.compare_with_template import (
     CompareWithTemplateUC,
@@ -638,10 +639,12 @@ class UseCaseProvider(Provider):
         self,
         project_repo: IProjectRepository,
         project_index_repo: IProjectIndexRepository,
+        auto_render: AutoRenderService,
     ) -> UpdateProjectUC:
         return UpdateProjectUC(
             project_repo=project_repo,
             project_index_repo=project_index_repo,
+            auto_render=auto_render,
         )
 
     @provide
@@ -2413,6 +2416,7 @@ class UseCaseProvider(Provider):
         compile_repo: ICompileRepository,
         pdf_observer: IBuiltPdfObserver,
         build_places: IBuildPlaces,
+        auto_render: AutoRenderService,
     ) -> TriggerCompileUC:
         return TriggerCompileUC(
             project_repo=project_repo,
@@ -2429,6 +2433,7 @@ class UseCaseProvider(Provider):
             vcs_locks=vcs_locks,
             pdf_observer=pdf_observer,
             build_places=build_places,
+            auto_render=auto_render,
         )
 
     @provide

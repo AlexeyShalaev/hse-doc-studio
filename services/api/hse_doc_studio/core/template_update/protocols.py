@@ -8,6 +8,7 @@ from typing import Protocol
 from hse_doc_studio.core.catalog import TemplateVersion
 from hse_doc_studio.core.entities import Project
 from hse_doc_studio.core.template_update.entities import (
+    AutoRenderedFile,
     TemplateBase,
     TemplateTrackingState,
     UpdateJournal,
@@ -41,6 +42,10 @@ class ITemplateBaseStore(Protocol):
         self, project: Project, version: str, keep: Callable[[str], bool], *, message: str
     ) -> str | None: ...
     def set_ref(self, project: Project, version: str, commit: str) -> None: ...
+    def base_commit(self, project: Project, version: str) -> str | None: ...
+    def update_files(
+        self, project: Project, version: str, files: Mapping[str, bytes], *, expected: str, message: str
+    ) -> str | None: ...
     def root_snapshot(self, project: Project) -> RootSnapshot | None: ...
     def head(self, project: Project) -> str | None: ...
     def commit_message(self, project: Project, commit: str) -> str: ...
@@ -59,6 +64,18 @@ class ITemplateTreeRenderer(Protocol):
     проекта (все базы команды, NDA), без выходов dynamic include."""
 
     def render(self, project: Project, version: TemplateVersion) -> dict[str, bytes]: ...
+
+
+class IAutoFileRenderer(Protocol):
+    """Свежий рендер файлов, которые Студия перерисовывает сама, пока их не правили: исходники вариантов
+    документа без сборки (`engine: none`, презентации pptx и RevealJS) во всех базах проекта.
+
+    Рендер строгий: файл, шаблон которого не отрендерился, в итог не попадает (его нельзя подменять сырым
+    шаблоном). `def_id`/`base_dir` сужают выбор до одного документа."""
+
+    def render(
+        self, project: Project, version: TemplateVersion, *, def_id: str | None = None, base_dir: str | None = None
+    ) -> list[AutoRenderedFile]: ...
 
 
 class ITemplateTrackingRepository(Protocol):
