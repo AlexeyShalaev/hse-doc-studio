@@ -5,7 +5,7 @@ name:
 description:
   ru: "Английская ВКР команды: оба автора подписывают общие документы, соруководитель подписывает после авторов и до руководителя, его подпись на отзыве о ПДП необязательная."
   en: "An English team thesis: both authors sign the shared documents, the co-supervisor signs after the authors and before the supervisor, and their signature on the practice review is optional."
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   lang: en
   kind: project
@@ -44,6 +44,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -86,7 +87,7 @@ snapshot:
       pairs: 32
   sections:
     - { section: documents, fingerprint: 3e583c0b10fd, count: 14 }
-    - { section: meta, fingerprint: a1ffc64a0704, count: 19 }
+    - { section: meta, fingerprint: 0d267d0e56e2, count: 20 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 3777e03d9ab4, count: 5 }
     - { section: points, fingerprint: 3a6e58778f9a, count: 35 }

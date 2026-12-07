@@ -5,7 +5,7 @@ name:
 description:
   ru: "Общие ТЗ и программу испытаний подписывают оба автора, каждый на своей строке; затем руководитель."
   en: "Both authors sign the shared SoW and test programme, each on their own line; then the supervisor."
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   kind: project
   staffing: team2
@@ -44,6 +44,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -86,7 +87,7 @@ snapshot:
       pairs: 24
   sections:
     - { section: documents, fingerprint: 3e583c0b10fd, count: 14 }
-    - { section: meta, fingerprint: a1ffc64a0704, count: 19 }
+    - { section: meta, fingerprint: 0d267d0e56e2, count: 20 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 8236e8a95540, count: 4 }
     - { section: points, fingerprint: 3a6e58778f9a, count: 35 }

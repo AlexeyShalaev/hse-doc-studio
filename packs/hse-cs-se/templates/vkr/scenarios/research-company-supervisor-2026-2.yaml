@@ -5,7 +5,7 @@ name:
 description:
   ru: "Вместо ТЗ аннотация и промежуточный отчёт; руководитель подписывает уже на КТ1. Пара к сценарию линии 2026.1."
   en: "An annotation and an interim report instead of the SoW; the supervisor signs from CP1. A twin of the 2026.1 scenario."
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   kind: research
   staffing: solo
@@ -42,6 +42,7 @@ snapshot:
     - year
     - specialization
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -84,7 +85,7 @@ snapshot:
       pairs: 2
   sections:
     - { section: documents, fingerprint: a71ea5ec0876, count: 9 }
-    - { section: meta, fingerprint: a2b376148c8c, count: 18 }
+    - { section: meta, fingerprint: 6e2cd0709679, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: f1113ea43c16, count: 3 }
     - { section: points, fingerprint: 3e3a81e67948, count: 13 }

@@ -5,7 +5,7 @@ name:
 description:
   ru: "Общие ТЗ и программу испытаний подписывают все три автора, каждый на своей строке; соруководитель подписывает после авторов, его подпись на отзыве о ПДП необязательная."
   en: "All three authors sign the shared SoW and test programme, each on their own line; the co-supervisor signs after the authors, and their signature on the practice review is optional."
-versions: ["2026.2.*"]
+versions: ["2026.2.*", "2026.3.*"]
 inputs:
   kind: project
   staffing: team3
@@ -44,6 +44,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -86,7 +87,7 @@ snapshot:
       pairs: 40
   sections:
     - { section: documents, fingerprint: 24043c648281, count: 14 }
-    - { section: meta, fingerprint: a1ffc64a0704, count: 19 }
+    - { section: meta, fingerprint: 0d267d0e56e2, count: 20 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: ed621d6b6dd3, count: 6 }
     - { section: points, fingerprint: 3a6e58778f9a, count: 35 }

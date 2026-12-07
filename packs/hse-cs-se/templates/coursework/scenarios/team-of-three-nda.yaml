@@ -5,7 +5,7 @@ name:
 description:
   ru: NDA сдаётся на КТ2 и в финале.
   en: The NDA is handed in at CP2 and in the final.
-versions: ["2026.3.*"]
+versions: ["2026.3.*", "2026.4.*"]
 inputs:
   staffing: team3
   meta.nda: "yes"
@@ -35,6 +35,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -64,7 +65,7 @@ snapshot:
       pairs: 21
   sections:
     - { section: documents, fingerprint: d7cf5ee53c90, count: 11 }
-    - { section: meta, fingerprint: d9710863ef2a, count: 18 }
+    - { section: meta, fingerprint: b011a3bc22b0, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 69e9b6580a38, count: 5 }
     - { section: points, fingerprint: 0fd87209aa2f, count: 15 }

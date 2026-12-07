@@ -5,7 +5,7 @@ name:
 description:
   ru: "Английский курсовой проект двух авторов без соруководителя: общие документы подписывают оба автора."
   en: "An English course project by two authors without a co-supervisor: both authors sign the shared documents."
-versions: ["2026.3.*"]
+versions: ["2026.3.*", "2026.4.*"]
 inputs:
   lang: en
   kind: project
@@ -38,6 +38,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -67,7 +68,7 @@ snapshot:
       pairs: 16
   sections:
     - { section: documents, fingerprint: e496d646d5e8, count: 10 }
-    - { section: meta, fingerprint: d9710863ef2a, count: 18 }
+    - { section: meta, fingerprint: b011a3bc22b0, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 8236e8a95540, count: 4 }
     - { section: points, fingerprint: 58d003d999b2, count: 14 }

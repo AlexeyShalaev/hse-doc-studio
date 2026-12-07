@@ -5,7 +5,7 @@ name:
 description:
   ru: "Общие ТЗ и программу испытаний к защите подписывают оба автора, каждый на своей строке листа утверждения; с соруководителем лист набирается плотнее."
   en: "Both authors sign the shared SoW and test programme for the defence, each on their own line of the approval sheet; with a co-supervisor the sheet is set tighter."
-versions: ["2026.3.*"]
+versions: ["2026.3.*", "2026.4.*"]
 inputs:
   kind: project
   staffing: team2
@@ -41,6 +41,7 @@ snapshot:
     - specialization
     - manuals
     - name_en
+    - name_ru
     - name_short
     - faculty
     - city
@@ -70,7 +71,7 @@ snapshot:
       pairs: 16
   sections:
     - { section: documents, fingerprint: e496d646d5e8, count: 10 }
-    - { section: meta, fingerprint: d9710863ef2a, count: 18 }
+    - { section: meta, fingerprint: b011a3bc22b0, count: 19 }
     - { section: forms, fingerprint: baa9eaef9a4a, count: 2 }
     - { section: participants, fingerprint: 3777e03d9ab4, count: 5 }
     - { section: points, fingerprint: 58d003d999b2, count: 14 }
