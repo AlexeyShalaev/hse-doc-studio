@@ -6,6 +6,12 @@ Generated from `release-notes.json` via `make changelog` — do not edit by hand
 Release notes are hand-written and bilingual (RU/EN); the app shows them in the
 selected interface language.
 
+## [0.47.0](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.1...v0.47.0) - 2026-12-07
+
+- Slides: PowerPoint and RevealJS sources are now re-rendered automatically after a change to the project name, language, authors, supervisors or other project data, and before a build, as long as nobody edited them by hand. Before, new data reached them only on a template update. A file that was already edited stays as it is. In a team, re-rendered slides no longer cause sync conflicts: if nobody edited them by hand, the file is rendered again from the merged data, and a manual edit on one side wins without a conflict copy.
+- Packs: the Software Engineering course project (hse-cs-se 2026.4.0) and thesis (hse-cs-se 2026.3.0) templates gained a “Title in Russian” field for when the project name differs from the topic. For a work in Russian the topic is printed on the title pages, the first and last slides, the code link file and the AI usage declaration; for a work in English it is the second line on the title slide. With the field empty everything prints as before.
+- Pack Studio: a ready case can hold several reference snapshots, one per version line. A run uses the snapshot of the line the version belongs to, and “Accept” updates only that one. One case can now check both old and new pack versions even when the outcome changed between them.
+
 ## [0.46.1](https://github.com/AlexeyShalaev/hse-doc-studio/compare/v0.46.0...v0.46.1) - 2026-12-02
 
 - Packs: in the Software Engineering course project (hse-cs-se 2026.3.1) and thesis (hse-cs-se 2026.2.1) templates, for a work in English the report and annotation title pages and the first and last slides now print the topic from the “Title in English” field instead of the project name. The English PowerPoint file was not filled before and is now filled like the Russian one, and the hint boxes on its title slide moved to the speaker notes. PowerPoint gets the topic only when the file is created or the template is updated.
