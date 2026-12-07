@@ -4,6 +4,11 @@
 `Digest`) и (или) `assertions` закрытого набора. Файл лежит рядом с `examples/`, вне каталога версии, поэтому дайджест
 выпущенной версии не меняется; лоадер паков его не читает.
 
+Снимки по линиям версий: вместо одного `snapshot` сценарий может хранить `snapshots`, список линий
+`{versions, snapshot}`. Когда результат в новой линии версий шаблона другой (например, появился слот подписи), сценарий
+остаётся один, а снимков у него несколько. Прогон на версии берёт первую линию, чьи `versions` её покрывают
+(`expectation_at`); не покрывает ни одна: ошибка сценария. Запись снимка обновляет только эту линию (`with_snapshot`).
+
 Здесь только формат: разбор текста и словаря в модель с проверкой структуры (`ScenarioError` с путём и причиной),
 канонический YAML (`scenario_text`: один и тот же сценарий всегда пишется одним и тем же текстом, круг
 «разбор, запись» байт в байт) и шаблоны номеров версий. Допустимость вводных относительно версии проверяет прогон
@@ -19,7 +24,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from dataclasses import field as _field
 from typing import Any, Literal
 
@@ -48,6 +53,7 @@ MAX_ASSERTIONS = 64
 MAX_STEPS = 16
 MAX_COUNT = 1000
 MAX_SCENARIOS = 200
+MAX_SNAPSHOT_LINES = 16
 
 _ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _VERSION_PATTERN_RE = re.compile(r"^[0-9A-Za-z._*-]+$")
@@ -154,8 +160,18 @@ ASSERTION_KINDS: tuple[str, ...] = tuple(_ASSERTION_FIELDS)
 
 
 @dataclass(frozen=True, slots=True)
+class SnapshotLine:
+    """Снимок одной линии версий: `versions` шаблоны номеров (не пусто), `snapshot` ожидаемый результат на них."""
+
+    versions: tuple[str, ...]
+    snapshot: Digest
+
+
+@dataclass(frozen=True, slots=True)
 class Scenario:
-    """Сценарий целиком. `inputs` частичные (остальное по умолчанию), `versions` шаблоны номеров (пусто: любая)."""
+    """Сценарий целиком. `inputs` частичные (остальное по умолчанию), `versions` шаблоны номеров (пусто: любая).
+
+    Снимок либо один (`snapshot`), либо по линиям версий (`snapshots`), но не оба сразу."""
 
     name: dict[str, str]
     description: dict[str, str] = _field(default_factory=dict)
@@ -163,12 +179,13 @@ class Scenario:
     inputs: dict[str, str] = _field(default_factory=dict)
     versions: tuple[str, ...] = ()
     snapshot: Digest | None = None
+    snapshots: tuple[SnapshotLine, ...] = ()
     assertions: tuple[Assertion, ...] = ()
     format: int = _field(default=FORMAT, init=False)
 
     @property
     def has_expectation(self) -> bool:
-        return self.snapshot is not None or bool(self.assertions)
+        return self.snapshot is not None or bool(self.snapshots) or bool(self.assertions)
 
 
 # ── Идентификатор и версии ───────────────────────────────────────────────────
@@ -209,6 +226,45 @@ def version_matches(patterns: Iterable[str], version: str) -> bool:
     )
 
 
+# ── Снимки по линиям версий ──────────────────────────────────────────────────
+
+
+def snapshot_line_of(scenario: Scenario, version: str) -> int | None:
+    """Номер линии снимков, которая покрывает версию: первая по порядку в файле. None: линий нет или не покрывает
+    ни одна."""
+    return next((i for i, line in enumerate(scenario.snapshots) if version_matches(line.versions, version)), None)
+
+
+def uncovered_reason(scenario: Scenario, version: str) -> str:
+    lines = "; ".join(", ".join(line.versions) for line in scenario.snapshots)
+    return f"version {version} is not covered by any snapshot line (snapshots: {lines})"
+
+
+def expectation_at(scenario: Scenario, version: str) -> Scenario:
+    """Сценарий с ожиданием версии: у сценария со `snapshots` снимок линии, которая покрывает версию, в `snapshot`
+    (а `snapshots` пусто), так что сверка и матрица работают с одним снимком. Без линий сценарий как есть.
+    Не покрывает ни одна линия: `ScenarioError`."""
+    if not scenario.snapshots:
+        return scenario
+    index = snapshot_line_of(scenario, version)
+    if index is None:
+        raise ScenarioError(uncovered_reason(scenario, version))
+    return replace(scenario, snapshot=scenario.snapshots[index].snapshot, snapshots=())
+
+
+def with_snapshot(scenario: Scenario, version: str, digest: Digest) -> Scenario:
+    """Сценарий с записанным снимком версии: у сценария со `snapshots` меняется только линия, которая покрывает
+    версию, остальные остаются; без линий заменяется `snapshot`. Не покрывает ни одна линия: `ScenarioError`."""
+    if not scenario.snapshots:
+        return replace(scenario, snapshot=digest)
+    index = snapshot_line_of(scenario, version)
+    if index is None:
+        raise ScenarioError(uncovered_reason(scenario, version))
+    lines = list(scenario.snapshots)
+    lines[index] = replace(lines[index], snapshot=digest)
+    return replace(scenario, snapshots=tuple(lines))
+
+
 # ── Разбор ───────────────────────────────────────────────────────────────────
 
 
@@ -243,7 +299,11 @@ def parse_scenario_files(files: Mapping[str, bytes]) -> dict[str, Scenario | str
 
 def scenario_from_data(data: Data) -> Scenario:
     """Сценарий из словаря: из разобранного YAML или тела запроса (там пустые ключи могут быть `None`)."""
-    _only(data, ("format", "name", "description", "example", "inputs", "versions", "snapshot", "assertions"), "")
+    _only(
+        data,
+        ("format", "name", "description", "example", "inputs", "versions", "snapshot", "snapshots", "assertions"),
+        "",
+    )
     if data.get("format") != FORMAT or isinstance(data.get("format"), bool):
         raise ScenarioError(f"format: only {FORMAT} is supported")
     name = _localized(data.get("name"), "name", required=True)
@@ -252,6 +312,9 @@ def scenario_from_data(data: Data) -> Scenario:
     inputs = _inputs(data.get("inputs"))
     versions = _versions(data.get("versions"))
     snapshot = _snapshot(data["snapshot"]) if data.get("snapshot") is not None else None
+    snapshots = _snapshot_lines_of(data.get("snapshots"))
+    if snapshot is not None and snapshots:
+        raise ScenarioError("snapshots: use either snapshot or snapshots, not both")
     assertions = _assertions(data.get("assertions"))
     return Scenario(
         name=name,
@@ -260,6 +323,7 @@ def scenario_from_data(data: Data) -> Scenario:
         inputs=inputs,
         versions=versions,
         snapshot=snapshot,
+        snapshots=snapshots,
         assertions=assertions,
     )
 
@@ -327,18 +391,39 @@ def _inputs(value: Any) -> dict[str, str]:
     return out
 
 
-def _versions(value: Any) -> tuple[str, ...]:
+def _versions(value: Any, where: str = "versions") -> tuple[str, ...]:
     if value is None:
         return ()
     if not isinstance(value, list) or len(value) > MAX_VERSIONS:
-        raise ScenarioError(f"versions: a list of up to {MAX_VERSIONS} version patterns is expected")
+        raise ScenarioError(f"{where}: a list of up to {MAX_VERSIONS} version patterns is expected")
     out: list[str] = []
     for index, item in enumerate(value):
         # Номера в YAML без кавычек (`2026.1`) разбираются числом: шаблон номера всегда строка.
         if not isinstance(item, str) or not _VERSION_PATTERN_RE.match(item) or len(item) > MAX_VERSION_PATTERN:
-            raise ScenarioError(f'versions[{index}]: a quoted pattern like "2026.1.*" is expected')
+            raise ScenarioError(f'{where}[{index}]: a quoted pattern like "2026.1.*" is expected')
         out.append(item)
     return tuple(out)
+
+
+def _snapshot_lines_of(value: Any) -> tuple[SnapshotLine, ...]:
+    """Линии снимков: пусто или None это «линий нет» (тело запроса несёт пустой список)."""
+    if value is None:
+        return ()
+    if not isinstance(value, list) or len(value) > MAX_SNAPSHOT_LINES:
+        raise ScenarioError(f"snapshots: a list of up to {MAX_SNAPSHOT_LINES} lines is expected")
+    lines: list[SnapshotLine] = []
+    for index, item in enumerate(value):
+        where = f"snapshots[{index}]"
+        if not isinstance(item, Mapping):
+            raise ScenarioError(f"{where}: a mapping with versions and snapshot is expected")
+        _only(item, ("versions", "snapshot"), where)
+        versions = _versions(item.get("versions"), f"{where}.versions")
+        if not versions:
+            raise ScenarioError(f"{where}.versions: at least one version pattern is required")
+        if item.get("snapshot") is None:
+            raise ScenarioError(f"{where}.snapshot: required")
+        lines.append(SnapshotLine(versions, _snapshot(item["snapshot"], f"{where}.snapshot")))
+    return tuple(lines)
 
 
 def _id(value: Any, where: str) -> str:
@@ -415,27 +500,27 @@ def _assertion(value: Any, where: str) -> Assertion:
     return assertion
 
 
-def _snapshot(value: Any) -> Digest:
+def _snapshot(value: Any, where: str = "snapshot") -> Digest:
     if not isinstance(value, Mapping):
-        raise ScenarioError("snapshot: a mapping is expected")
-    _only(value, ("documents", "participants", "meta_visible", "points", "sections"), "snapshot")
+        raise ScenarioError(f"{where}: a mapping is expected")
+    _only(value, ("documents", "participants", "meta_visible", "points", "sections"), where)
     documents_raw = value.get("documents", {})
     if not isinstance(documents_raw, Mapping):
-        raise ScenarioError("snapshot.documents: a mapping of document to state is expected")
+        raise ScenarioError(f"{where}.documents: a mapping of document to state is expected")
     documents = {
-        _id(doc, "snapshot.documents"): _state(state, f"snapshot.documents.{doc}")
+        _id(doc, f"{where}.documents"): _state(state, f"{where}.documents.{doc}")
         for doc, state in documents_raw.items()
     }
     points_raw = value.get("points", [])
     sections_raw = value.get("sections", [])
     if not isinstance(points_raw, list) or not isinstance(sections_raw, list):
-        raise ScenarioError("snapshot: points and sections are lists")
+        raise ScenarioError(f"{where}: points and sections are lists")
     return Digest(
         documents=documents,
-        participants=_id_list(value.get("participants", []), "snapshot.participants"),
-        meta_visible=_id_list(value.get("meta_visible", []), "snapshot.meta_visible"),
-        points=tuple(_digest_point(p, f"snapshot.points[{i}]") for i, p in enumerate(points_raw)),
-        sections=tuple(_section_print(s, f"snapshot.sections[{i}]") for i, s in enumerate(sections_raw)),
+        participants=_id_list(value.get("participants", []), f"{where}.participants"),
+        meta_visible=_id_list(value.get("meta_visible", []), f"{where}.meta_visible"),
+        points=tuple(_digest_point(p, f"{where}.points[{i}]") for i, p in enumerate(points_raw)),
+        sections=tuple(_section_print(s, f"{where}.sections[{i}]") for i, s in enumerate(sections_raw)),
     )
 
 
@@ -530,7 +615,8 @@ def _localized_lines(key: str, value: Mapping[str, str]) -> list[str]:
     return [f"{key}:", *(f"  {lang}: {_scalar(text)}" for lang, text in value.items())]
 
 
-def _snapshot_lines(snapshot: Digest) -> list[str]:
+def _snapshot_lines(snapshot: Digest, pad: str = "") -> list[str]:
+    """Снимок под ключом `snapshot:`; `pad` это отступ ключа (у снимка линии он вложен в элемент списка)."""
     lines = ["snapshot:"]
     if snapshot.documents:
         lines.append("  documents:")
@@ -560,7 +646,15 @@ def _snapshot_lines(snapshot: Digest) -> list[str]:
         )
     else:
         lines.append("  sections: []")
-    return lines
+    return [pad + line for line in lines]
+
+
+def _versions_flow(versions: Iterable[str]) -> str:
+    return "[" + ", ".join(json.dumps(v) for v in versions) + "]"
+
+
+def _snapshot_line_lines(line: SnapshotLine) -> list[str]:
+    return [f"  - versions: {_versions_flow(line.versions)}", *_snapshot_lines(line.snapshot, "    ")]
 
 
 def scenario_text(scenario: Scenario) -> str:
@@ -573,25 +667,37 @@ def scenario_text(scenario: Scenario) -> str:
     if scenario.example is not None:
         lines.append(f"example: {_scalar(scenario.example)}")
     if scenario.versions:
-        lines.append("versions: [" + ", ".join(json.dumps(v) for v in scenario.versions) + "]")
+        lines.append(f"versions: {_versions_flow(scenario.versions)}")
     if scenario.inputs:
         lines.append("inputs:")
         # `yes` и `no` без кавычек YAML читает логическим значением: `_scalar` их заключает в кавычки.
         lines.extend(f"  {_key(key)}: {_scalar(value)}" for key, value in scenario.inputs.items())
     else:
         lines.append("inputs: {}")
+    lines.extend(_expectation_lines(scenario))
+    return "\n".join(lines) + "\n"
+
+
+def _expectation_lines(scenario: Scenario) -> list[str]:
+    """Ожидание в конце файла: утверждения, затем снимок или снимки по линиям версий."""
+    lines: list[str] = []
     if scenario.assertions:
         lines.append("assertions:")
         lines.extend(_assertion_line(a) for a in scenario.assertions)
     if scenario.snapshot is not None:
         lines.extend(_snapshot_lines(scenario.snapshot))
-    return "\n".join(lines) + "\n"
+    if scenario.snapshots:
+        lines.append("snapshots:")
+        for line in scenario.snapshots:
+            lines.extend(_snapshot_line_lines(line))
+    return lines
 
 
 __all__ = [
     "ASSERTION_KINDS",
     "FORMAT",
     "MAX_SCENARIOS",
+    "MAX_SNAPSHOT_LINES",
     "SCENARIOS_DIR",
     "SCENARIO_SUFFIX",
     "Assertion",
@@ -604,7 +710,9 @@ __all__ = [
     "RouteStepsAssertion",
     "Scenario",
     "ScenarioError",
+    "SnapshotLine",
     "check_scenario_id",
+    "expectation_at",
     "is_scenario_id",
     "parse_scenario",
     "parse_scenario_files",
@@ -612,5 +720,8 @@ __all__ = [
     "scenario_from_data",
     "scenario_id_of",
     "scenario_text",
+    "snapshot_line_of",
+    "uncovered_reason",
     "version_matches",
+    "with_snapshot",
 ]

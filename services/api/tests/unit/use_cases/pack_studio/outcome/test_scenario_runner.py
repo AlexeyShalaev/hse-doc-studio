@@ -32,6 +32,7 @@ from hse_doc_studio.core.pack_studio.outcome.scenarios import (
     RoutePairAssertion,
     RouteStepsAssertion,
     Scenario,
+    SnapshotLine,
 )
 from hse_doc_studio.core.pack_studio.preview import AUTO_NORMAL, PreviewExample, auto_examples
 from hse_doc_studio.use_cases.pack_studio.outcome.scenario_runner import (
@@ -327,6 +328,37 @@ def test__run__statuses_messages_and_counters(version: TemplateVersion, examples
     assert got["this-version"].message is None, "версия подходит под шаблон, ожидания нет"
     assert got["no-expectation"].message is None
     assert got["no-expectation"].fingerprint is not None
+
+
+def test__run__snapshot_lines__the_line_of_the_version_is_compared(
+    version: TemplateVersion, examples: tuple[PreviewExample, ...]
+) -> None:
+    good = _outcome(version, examples, COMPANY).digest
+    other = _outcome(version, examples, PLAIN).digest
+    # Синтетическая версия 1.0.0: её линия «1.*», у линии старше снимок другой (на ней результат был бы иным).
+    scenarios: dict[str, Scenario | str] = {
+        "own-line": _scenario(
+            COMPANY,
+            snapshots=(SnapshotLine(("0.*",), other), SnapshotLine(("1.*",), good), SnapshotLine(("2.*",), other)),
+        ),
+        "changed-in-line": _scenario(COMPANY, snapshots=(SnapshotLine(("1.0.*",), other),)),
+        "no-line": _scenario(COMPANY, snapshots=(SnapshotLine(("0.*",), good), SnapshotLine(("2.*", "3.*"), good))),
+        "outside-versions": _scenario(COMPANY, versions=("2.*",), snapshots=(SnapshotLine(("2.*",), good),)),
+    }
+
+    run = run_scenarios(version, examples, scenarios, TODAY)
+
+    got = {r.scenario: r for r in run.results}
+    assert {k: v.status for k, v in got.items()} == {
+        "own-line": "passed",
+        "changed-in-line": "failed",
+        "no-line": "error",
+        "outside-versions": "unchecked",
+    }
+    assert [f.kind for f in got["changed-in-line"].failures] == ["snapshot"]
+    assert got["changed-in-line"].changes
+    assert got["no-line"].message == "version 1.0.0 is not covered by any snapshot line (snapshots: 0.*; 2.*, 3.*)"
+    assert got["no-line"].fingerprint is None
 
 
 def test__run__response_is_accepted_by_the_strict_contract_model(

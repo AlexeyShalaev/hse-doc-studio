@@ -129,7 +129,7 @@ API `/api/v1/pack-studio/*` и `/api/admin/pack-studio*` (`docs/design/template-
 | `POST .../outcome/matrix` | `PackOutcomeMatrixRequest`, `PackOutcomeMatrix` | сценарии на разделы, отпечаток, счётчик и статус клетки; реализован (O7) |
 | `GET .../outcome/lint?state=&jinja=` | `PackOutcomeLint` | находки линтера результата и покрытие правил сценариями (O8); `jinja=true` добавляет правила по файлам шаблонов, только `work_tree` |
 | `GET /templates/{pack}/{template}/scenarios?state=` | `PackScenarioList` | сценарии шаблона из рабочего дерева (`state`: из коммита); битый файл виден с `error` |
-| `PUT /templates/{pack}/{template}/scenarios/{id}` | `PackScenarioWriteRequest`, `PackScenarioEntry` | запись сценария каноническим YAML (без `If-Match` создаёт, с ним правит), `record_snapshot` пишет текущий результат в снимок |
+| `PUT /templates/{pack}/{template}/scenarios/{id}` | `PackScenarioWriteRequest`, `PackScenarioEntry` | запись сценария каноническим YAML (без `If-Match` создаёт, с ним правит), `record_snapshot` пишет текущий результат в снимок (у сценария со `snapshots` только в линию, которая покрывает версию) |
 | `DELETE /templates/{pack}/{template}/scenarios/{id}` | 204 | удаление файла (мягкое: в git он остаётся в истории), `If-Match` по желанию |
 | `POST /templates/{pack}/{template}/scenarios/run` | `PackScenarioRunRequest`, `PackScenarioRun` | прогон утверждений и снимков, покрытие |
 

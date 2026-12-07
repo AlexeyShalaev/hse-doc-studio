@@ -141,3 +141,31 @@ def test__route_pair_optional__schema_and_parser_agree(extra: dict[str, Any], ok
     pair.update(extra)
 
     assert (_schema_ok(data), _parser_ok(data)) == (ok, ok)
+
+
+def _lines(*lines: dict[str, Any]) -> dict[str, Any]:
+    data = copy.deepcopy(_BASE)
+    del data["snapshot"]
+    data["snapshots"] = list(lines)
+    return data
+
+
+_LINE: dict[str, Any] = {"versions": ["2026.1.*"], "snapshot": copy.deepcopy(_BASE["snapshot"])}
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "ok"),
+    [
+        ("two lines", _lines(_LINE, {**_LINE, "versions": ["2026.2.*", "2027.*"]}), True),
+        ("snapshot and snapshots", {**_lines(_LINE), "snapshot": _BASE["snapshot"]}, False),
+        ("line without versions", _lines({"snapshot": _LINE["snapshot"]}), False),
+        ("line with empty versions", _lines({**_LINE, "versions": []}), False),
+        ("line version as number", _lines({**_LINE, "versions": [2026.1]}), False),
+        ("line without snapshot", _lines({"versions": ["2026.1.*"]}), False),
+        ("line unknown key", _lines({**_LINE, "why": 1}), False),
+        ("line snapshot unknown key", _lines({**_LINE, "snapshot": {"extra": 1}}), False),
+        ("snapshots not a list", {**_lines(), "snapshots": {}}, False),
+    ],
+)
+def test__snapshot_lines__schema_and_parser_agree(name: str, data: dict[str, Any], ok: bool) -> None:
+    assert (_schema_ok(data), _parser_ok(data)) == (ok, ok), name

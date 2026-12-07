@@ -29,6 +29,7 @@ from hse_doc_studio.core.pack_studio.outcome.scenario_check import Change
 from hse_doc_studio.core.pack_studio.outcome.scenarios import (
     DocumentStateAssertion,
     Scenario,
+    SnapshotLine,
 )
 from hse_doc_studio.core.pack_studio.outcome.summary import full_fingerprint
 from hse_doc_studio.infra.template.yaml_template_repository import YamlTemplateRepository
@@ -45,6 +46,7 @@ from hse_doc_studio.use_cases.pack_studio.outcome.compare import (
     scenario_impacts,
 )
 from hse_doc_studio.use_cases.pack_studio.outcome.resolve import resolve
+from hse_doc_studio.use_cases.pack_studio.outcome.scenario_runner import resolve_scenario
 
 from tests.unit.use_cases.pack_studio.outcome import compare_support as cs
 from tests.unit.use_cases.pack_studio.outcome.compare_support import (
@@ -577,6 +579,27 @@ def test__matrix__failed_assertion_marks_only_its_section(coursework: TemplateVe
 
     assert row.status == "failed"
     assert [(c.section, c.status) for c in row.cells if c.status != "unchecked"] == [("documents", "changed")]
+
+
+def test__matrix__snapshot_lines__cells_follow_the_line_of_the_version(coursework: TemplateVersion) -> None:
+    side = side_of(coursework)
+    inputs = {"supervisor": "company"}
+    own = resolve_scenario(side.version, side.examples, Scenario(name={"ru": "x"}, inputs=inputs), TODAY).digest
+    university = Scenario(name={"ru": "x"}, inputs={"supervisor": "university"})
+    other = resolve_scenario(side.version, side.examples, university, TODAY).digest
+    lined = Scenario(
+        name={"ru": "Линии", "en": "Lines"},
+        inputs=inputs,
+        snapshots=(SnapshotLine(("2025.*",), other), SnapshotLine(("2026.1.*",), own)),
+    )
+    uncovered = Scenario(name={"ru": "Мимо", "en": "Off"}, inputs=inputs, snapshots=(SnapshotLine(("2025.*",), own),))
+
+    rows = {r.scenario: r for r in matrix_rows(side, {"lined": lined, "off": uncovered}, TODAY)}
+
+    assert rows["lined"].status == "passed"
+    assert {c.status for c in rows["lined"].cells if c.section != "checks"} == {"matched"}
+    assert rows["off"].status == "error"
+    assert rows["off"].message == "version 2026.1.6 is not covered by any snapshot line (snapshots: 2025.*)"
 
 
 # ── Контракт: тела проходят строгие модели и равны эталонам ───────────────────

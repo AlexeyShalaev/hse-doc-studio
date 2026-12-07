@@ -127,9 +127,14 @@ def _scenario_line(item: Mapping[str, Any], lang: str) -> str:
         return f"  {item['id']}: не читается: {item['error']}"
     inputs = ", ".join(f"{k}={v}" for k, v in body["inputs"].items())
     versions = f", versions {','.join(body['versions'])}" if body["versions"] else ""
+    lines = body.get("snapshots") or []
+    if lines:
+        snapshot = "снимки по линиям " + "; ".join(",".join(line["versions"]) for line in lines)
+    else:
+        snapshot = f"снимок {'есть' if body['snapshot'] else 'нет'}"
     return (
         f'  {item["id"]} "{loc(body["name"], lang)}" [{inputs}] example {body.get("example") or "auto"}{versions}; '
-        f"утверждений {len(body['assertions'])}, снимок {'есть' if body['snapshot'] else 'нет'}; etag {item['etag']}"
+        f"утверждений {len(body['assertions'])}, {snapshot}; etag {item['etag']}"
     )
 
 
@@ -174,7 +179,10 @@ class PackScenarioWriteTool(PackTool):
             "route_pair (point, doc, slot, persona, present; optional true или false проверяет необязательность "
             "подписи, только при present true)), snapshot (не нужен: см. record_snapshot). record_snapshot: "
             "work_tree, head или base: "
-            "«принять снимок»: текущий результат сценария пишется в snapshot, и прогон сверяет с ним. Не требует "
+            "«принять снимок»: текущий результат сценария пишется в snapshot, и прогон сверяет с ним. snapshots: "
+            "снимки по линиям версий [{versions, snapshot}] вместо одного snapshot, когда результат в новой линии "
+            "версий другой; прогон берёт первую линию, чьи versions покрывают версию, а record_snapshot обновляет "
+            "только линию версии version (без version: старшей версии, которую покрывает линия). Не требует "
             "права на выпущенные версии: сценарии лежат вне каталога версии. Результаты считает "
             "pack_scenario_run."
         ),
@@ -189,6 +197,11 @@ class PackScenarioWriteTool(PackTool):
                 "inputs": {"type": "object"},
                 "versions": {"type": "array", "items": {"type": "string"}},
                 "assertions": {"type": "array", "items": {"type": "object"}},
+                "snapshots": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": 'Снимки по линиям версий: [{versions: ["2026.2.*"], snapshot: {...}}]',
+                },
                 "record_snapshot": {"type": "string", "enum": ["work_tree", "head", "base"]},
                 "version": _version_prop("Версия для снимка, если сценарий не привязан к одной"),
                 "if_match": {"type": "string", "description": "Etag файла сценария: правка существующего"},
@@ -229,6 +242,11 @@ class PackScenarioWriteTool(PackTool):
         for key in ("example", "versions", "assertions"):
             if key in args:
                 body[key] = args[key]
+        if "snapshots" in args:
+            # Линии заменяют одиночный снимок: оба сразу формат не допускает.
+            body["snapshots"] = args["snapshots"]
+            if args["snapshots"]:
+                body["snapshot"] = None
         if not body["name"]:
             raise ArgumentError(localized_error("укажите name сценария", "specify the scenario name"))
         snap = optional_text(args, "record_snapshot")

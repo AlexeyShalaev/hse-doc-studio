@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "name": {"ru": "Команда из двух, проект на английском", "en": "Team of two, project in English"},
+  "inputs": {"lang": "en", "kind": "project", "staffing": "team2", "co_supervisor": "no"},
+  "versions": ["2026.2.*", "2026.3.*"],
+  "snapshots": [
+    {
+      "versions": ["2026.2.*"],
+      "snapshot": {
+        "documents": {"technical_specification": "active", "shared_technical_specification": "active"},
+        "participants": ["author1", "author2", "supervisor", "academic_supervisor"],
+        "meta_visible": ["year"],
+        "points": [
+          {"id": "final", "items": ["technical_specification", "shared_technical_specification"], "steps": [["author1", "author2"]], "pairs": 16}
+        ],
+        "sections": [{"section": "route", "fingerprint": "8bdd0870a3ad", "count": 16}]
+      }
+    },
+    {
+      "versions": ["2026.3.*"],
+      "snapshot": {
+        "documents": {"technical_specification": "active", "shared_technical_specification": "active"},
+        "participants": ["author1", "author2", "supervisor", "academic_supervisor"],
+        "meta_visible": ["year"],
+        "points": [
+          {"id": "final", "items": ["technical_specification", "shared_technical_specification"], "steps": [["author1", "author2"]], "pairs": 16}
+        ],
+        "sections": [{"section": "route", "fingerprint": "359210c6a5bc", "count": 16}]
+      }
+    }
+  ],
+  "assertions": [
+    {"kind": "participant_present", "persona": "author2", "present": true},
+    {"kind": "route_steps", "point": "final", "steps": [["author1", "author2"]]}
+  ]
+}

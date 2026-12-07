@@ -582,11 +582,19 @@ ScenarioAssertion = Annotated[
 ]
 
 
+class PackScenarioSnapshotLine(StrictModel):
+    """Снимок одной линии версий: `versions` шаблоны номеров (хотя бы один), `snapshot` ожидаемый результат на них."""
+
+    versions: list[str] = Field(min_length=1, max_length=16)
+    snapshot: OutcomeDigest
+
+
 class PackScenario(StrictModel):
     """Файл сценария `<пак>/templates/<шаблон>/scenarios/<id>.yaml` (рядом с `examples/`, вне каталога версии:
     дайджест выпущенной версии не меняется). `inputs` частичные, остальное по умолчанию. Ожидание: `snapshot`
     (снимок результата, записывается кнопкой) и (или) `assertions`; без обоих сценарий только показывает результат.
-    `versions` это шаблоны номеров (`2026.1.*`); пусто: сценарий проверяется на любой версии."""
+    `versions` это шаблоны номеров (`2026.1.*`); пусто: сценарий проверяется на любой версии. `snapshots` вместо
+    `snapshot`: снимки по линиям версий, прогон берёт первую линию, чьи `versions` покрывают версию."""
 
     format: Literal[1]
     name: Localized = Field(min_length=1, max_length=4)
@@ -595,6 +603,7 @@ class PackScenario(StrictModel):
     inputs: dict[str, str] = Field(max_length=_MAX_INPUTS)
     versions: list[str] = Field(default_factory=list, max_length=16)
     snapshot: OutcomeDigest | None = None
+    snapshots: list[PackScenarioSnapshotLine] = Field(default_factory=list, max_length=16)
     assertions: list[ScenarioAssertion] = Field(default_factory=list, max_length=64)
 
 
@@ -620,7 +629,8 @@ class PackScenarioListResponse(StrictModel):
 
 class PackScenarioWriteRequest(StrictModel):
     """Запись сценария (`PUT .../scenarios/{id}` с `If-Match`): сервер пишет канонический YAML. `record_snapshot`
-    заменяет `snapshot` текущим результатом сценария на выбранном состоянии."""
+    заменяет `snapshot` текущим результатом сценария на выбранном состоянии; у сценария со `snapshots` заменяется
+    только снимок линии, которая покрывает версию, остальные линии остаются."""
 
     scenario: PackScenario
     record_snapshot: OutcomeStateName | None = None

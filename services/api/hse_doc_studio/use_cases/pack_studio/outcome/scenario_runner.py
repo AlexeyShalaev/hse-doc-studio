@@ -5,7 +5,9 @@
 `normalize_inputs`), поэтому вводная, которой в версии нет, или значение вне списка это статус `error` сценария
 с причиной, а не отказ.
 
-Сценарий вне `versions` на этой версии не выполняется: он получает `unchecked` с пояснением (дизайн, 5.1).
+Сценарий вне `versions` на этой версии не выполняется: он получает `unchecked` с пояснением (дизайн, 5.1). У сценария
+со снимками по линиям версий (`snapshots`) сверка идёт со снимком линии, которая покрывает версию; не покрывает ни
+одна: статус `error` с причиной.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from hse_doc_studio.core.pack_studio.outcome.scenario_check import (
     coverage_of,
     judge,
 )
-from hse_doc_studio.core.pack_studio.outcome.scenarios import Scenario, version_matches
+from hse_doc_studio.core.pack_studio.outcome.scenarios import Scenario, ScenarioError, expectation_at, version_matches
 from hse_doc_studio.core.pack_studio.preview import AUTO_NORMAL, PreviewExample
 from hse_doc_studio.use_cases.pack_studio.outcome.lint import scan_atlas
 from hse_doc_studio.use_cases.pack_studio.outcome.resolve import resolve
@@ -124,12 +126,16 @@ def run_scenarios(  # noqa: PLR0913 — версия, наборы, сценар
             results.append(ScenarioResult(scenario_id, "unchecked", None, (), (), note))
             continue
         try:
-            outcome = resolve_scenario(version, examples, scenario, today, revision=revision)
+            expected = expectation_at(scenario, version.version)
+            outcome = resolve_scenario(version, examples, expected, today, revision=revision)
+        except ScenarioError as exc:
+            results.append(ScenarioResult(scenario_id, "error", None, (), (), exc.reason))
+            continue
         except ScenarioRunError as exc:
             results.append(ScenarioResult(scenario_id, "error", None, (), (), str(exc)))
             continue
         outcomes[scenario_id] = outcome
-        verdict = judge(scenario, outcome)
+        verdict = judge(expected, outcome)
         results.append(
             ScenarioResult(scenario_id, verdict.status, outcome.fingerprint, verdict.failures, verdict.changes, None)
         )

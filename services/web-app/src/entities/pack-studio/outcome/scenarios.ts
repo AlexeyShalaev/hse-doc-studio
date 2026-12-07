@@ -410,6 +410,12 @@ const langsOf = (dict: Record<string, string> | undefined) => ({
   en: dict?.en ?? "",
 });
 
+/** Есть ли у сценария снимок: один (`snapshot`) или по линиям версий (`snapshots`). */
+export const hasSnapshot = (
+  scenario: PackScenario | null | undefined,
+): boolean =>
+  scenario?.snapshot != null || (scenario?.snapshots?.length ?? 0) > 0;
+
 /** Форма из записи (правка, дублирование) или пустая (новый сценарий). */
 export const formOf = (
   scenario: PackScenario | null,
@@ -423,7 +429,7 @@ export const formOf = (
     description: langsOf(scenario?.description),
     versionsMode: scenario ? versions.mode : "series",
     versionsCustom: versions.custom,
-    snapshot: scenario ? scenario.snapshot != null : true,
+    snapshot: scenario ? hasSnapshot(scenario) : true,
     recordSnapshot: scenario ? false : true,
     assertions: scenario?.assertions ? [...scenario.assertions] : [],
   };
@@ -479,6 +485,7 @@ export const requestOf = (
 ): PackScenarioWriteRequest => {
   const versions = formVersions(form, source.version);
   const description = withLangs(source.base?.description, form.description);
+  const lines = source.base?.snapshots ?? [];
   const scenario: PackScenario = {
     format: 1,
     name: withLangs(source.base?.name, form.name),
@@ -489,10 +496,12 @@ export const requestOf = (
     ...(form.snapshot && !form.recordSnapshot && source.base?.snapshot
       ? { snapshot: source.base.snapshot }
       : {}),
+    // Линии снимков остаются все: запись снимка сервер кладёт в линию версии экрана.
+    ...(form.snapshot && lines.length > 0 ? { snapshots: lines } : {}),
     ...(form.assertions.length > 0 ? { assertions: form.assertions } : {}),
   };
   const record =
-    form.snapshot && (form.recordSnapshot || !source.base?.snapshot);
+    form.snapshot && (form.recordSnapshot || !hasSnapshot(source.base));
   return {
     scenario,
     ...(record

@@ -985,6 +985,79 @@ async def test__put__record_snapshot_without_a_snapshot_state_and_with_one__only
     assert "ghost" not in recorded.scenario.snapshot.documents
 
 
+_GHOST = {"documents": {"ghost": "active"}, "participants": [], "meta_visible": [], "points": [], "sections": []}
+
+
+async def _old_and_draft(stand: Stand) -> str:
+    """Пространство с двумя версиями ВКР: выпущенная `2026.1.2` и черновик `2026.1.9` (две линии снимков)."""
+    ws, root = await folder_with_draft(stand)
+    template = REAL_PACKS / "hse-cs-se" / "templates" / "vkr"
+    target = root / "hse-cs-se" / "templates" / "vkr"
+    shutil.copytree(template / "versions" / "2026.1.2", target / "versions" / "2026.1.2")
+    shutil.copy(template / "releases.yaml", target / "releases.yaml")
+    return ws
+
+
+@pytest.mark.timeout(120)
+async def test__put__record_snapshot_with_snapshot_lines__only_the_line_of_the_version_is_replaced(
+    stand: Stand, service: PackOutcomeService
+) -> None:
+    ws = await _old_and_draft(stand)
+    lines = [{"versions": ["2026.1.2"], "snapshot": _GHOST}, {"versions": ["2026.1.9"], "snapshot": _GHOST}]
+    body = scenario_body("Линии", COMPANY, snapshots=lines, record_snapshot="work_tree", version="2026.1.9")
+
+    recorded = parse_entry(await _put(stand, ws, "lines", body))
+    text = (await _file(stand, ws, "lines")).decode()
+    newest = parse_run(await run_scenarios(stand, ws, VKR_TEMPLATE, {"version": "2026.1.9"}))
+    old = parse_run(await run_scenarios(stand, ws, VKR_TEMPLATE, {"version": "2026.1.2"}))
+    assert recorded.scenario is not None
+    outside_body = {**recorded.scenario.model_dump(mode="json"), "versions": []}
+    outside_body["snapshots"] = [outside_body["snapshots"][1]]
+    outside = await _put(
+        stand,
+        ws,
+        "lines",
+        {"scenario": outside_body, "record_snapshot": "work_tree", "version": "2026.1.2"},
+        if_match=recorded.etag,
+    )
+
+    assert recorded.scenario.snapshot is None
+    first, second = recorded.scenario.snapshots
+    assert first.versions == ["2026.1.2"]
+    assert first.snapshot.model_dump(mode="json") == _GHOST, "чужая линия не тронута"
+    outcome = parse_outcome(await post_outcome(stand, ws, DRAFT_VKR, {"scenario": "lines"}))
+    assert second.snapshot.model_dump(mode="json") == outcome.digest.model_dump(mode="json")
+    assert '  - versions: ["2026.1.2"]\n    snapshot:\n      documents:\n        ghost: active\n' in text
+    assert [r.status for r in newest.results] == ["passed"]
+    assert [r.status for r in old.results] == ["failed"]
+    assert outside.status_code == 400
+    assert outside.json()["code"] == "scenario_invalid"
+    assert "version 2026.1.2 is not covered by any snapshot line" in outside.json()["reason"]
+    assert (await _file(stand, ws, "lines")).decode() == text
+
+
+@pytest.mark.timeout(120)
+async def test__put__record_snapshot_with_snapshot_lines_and_no_version__takes_the_newest_version_of_the_lines(
+    stand: Stand, service: PackOutcomeService
+) -> None:
+    ws = await _old_and_draft(stand)
+    # Без версии запроса: старшая версия на диске, которую покрывает линия (2026.1.2), а не старшая вообще (2026.1.9).
+    body = scenario_body(
+        "Старая линия", COMPANY, snapshots=[{"versions": ["2026.1.2"], "snapshot": _GHOST}], record_snapshot="work_tree"
+    )
+
+    recorded = parse_entry(await _put(stand, ws, "old-line", body))
+    old = parse_run(await run_scenarios(stand, ws, VKR_TEMPLATE, {"version": "2026.1.2"}))
+    newest = parse_run(await run_scenarios(stand, ws, VKR_TEMPLATE, {"version": "2026.1.9"}))
+
+    assert recorded.scenario is not None
+    assert recorded.scenario.snapshots[0].snapshot.model_dump(mode="json") != _GHOST
+    assert [r.status for r in old.results] == ["passed"]
+    assert [(r.status, r.message) for r in newest.results] == [
+        ("error", "version 2026.1.9 is not covered by any snapshot line (snapshots: 2026.1.2)")
+    ]
+
+
 # ---- git-состояния без git и пределы ----------------------------------------
 
 
