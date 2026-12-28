@@ -26,7 +26,7 @@ dependencies = [
     "anthropic>=0.40",
     "psutil>=6.0",
     "pycrdt>=0.12",
-    "mcp>=2.3,<2.4",
+    "mcp>=2.3,<2.5",
     "pypdfium2>=4.30",
 ]
 
@@ -59,7 +59,7 @@ server = [
     "argon2-cffi>=23.1",
     "aiosmtplib>=3.0",
     "joserfc>=1.0",
-    "webauthn==3.0.1",
+    "webauthn==3.1.0",
     # Установка раннера на другие машины по SSH из админки (docs/design/runner-install.md).
     "asyncssh[bcrypt]>=2.21",
 ]
